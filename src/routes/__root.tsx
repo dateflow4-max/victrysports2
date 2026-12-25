@@ -17,8 +17,14 @@ import { loadStoreName } from "../custom/layout/store-name.functions";
 import { loadOrigin } from "../custom/layout/link-preview.functions";
 import { LINK_PREVIEW } from "../custom/link-preview";
 import { setFirestoreCategoriesCache } from "../shop/categories";
-import { setFirestoreCatalogCache } from "../shop/dev-catalog";
-import { fetchSupabaseCategories, fetchSupabasePieces, trackStoreMetric } from "../shop/supabase-store";
+import { evictLocalPieceCache, setFirestoreCatalogCache } from "../shop/dev-catalog";
+import { fetchSupabaseStoreSettings } from "../shop/store-settings";
+import {
+	fetchSupabaseCategories,
+	fetchSupabasePieces,
+	subscribeSupabaseStorefrontSync,
+	trackStoreMetric,
+} from "../shop/supabase-store";
 // shop: the store's look, header, footer and bag.
 import { FONT_PRELOADS, SHOP_STYLES } from "../shop/styles";
 import { Bag } from "../shop/ui/Bag";
@@ -181,6 +187,7 @@ function RootLayout() {
 				.catch((err) => {
 					console.warn("Supabase initial categories sync skipped:", err);
 				});
+			void fetchSupabaseStoreSettings().catch(() => {});
 		}, 120);
 
 		if ("serviceWorker" in navigator && window.location.protocol !== "file:") {
@@ -196,10 +203,17 @@ function RootLayout() {
 		const onAppInstalled = () => {
 			setInstallPrompt(null);
 		};
+		const unsubRealtime = subscribeSupabaseStorefrontSync({
+			onPieces: (pieces) => setFirestoreCatalogCache(pieces),
+			onPieceDeleted: (slug) => evictLocalPieceCache(slug),
+			onCategories: (cats) => setFirestoreCategoriesCache(cats),
+		});
+
 		window.addEventListener("beforeinstallprompt", onBeforeInstall);
 		window.addEventListener("appinstalled", onAppInstalled);
 		return () => {
 			window.clearTimeout(syncTimer);
+			unsubRealtime();
 			window.removeEventListener("beforeinstallprompt", onBeforeInstall);
 			window.removeEventListener("appinstalled", onAppInstalled);
 		};

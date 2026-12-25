@@ -6,6 +6,7 @@ import { useWishlistStore } from "../../lib/wishlist";
 import { listAllCatalogPieces } from "../dev-catalog";
 import { smartFilterAndSort } from "../smart-search";
 import { listAllShoes } from "../footwear-catalog";
+import { useStoreSettings } from "../store-settings";
 import { logVisitorEvent } from "../supabase-store";
 import { SignupModal } from "./SignupModal";
 
@@ -97,30 +98,42 @@ function useScrollFade() {
 }
 
 export function AnnouncementBar() {
-	const claims = STORE_CONFIG.announcement;
+	const settings = useStoreSettings();
+	const claims = STORE_CONFIG.announcement
+		.map((claim) => {
+			const lower = claim.toLowerCase();
+			const isPromo =
+				lower.includes("10%") ||
+				lower.includes("welcome10") ||
+				lower.includes("off your first") ||
+				lower.includes("promo code");
+			if (!isPromo) return { text: claim, isPromo: false };
+			if (!settings.welcomeDiscountEnabled || settings.welcomePercent <= 0) {
+				return null;
+			}
+			return {
+				text: `${settings.welcomePercent}% off your first order — code ${settings.welcomeCode}`,
+				isPromo: true,
+			};
+		})
+		.filter((item): item is { text: string; isPromo: boolean } => item !== null);
 	if (claims.length === 0) return null;
 	return (
 		<div className="m-bar">
-			{claims.map((claim) => {
-				const isPromo =
-					claim.toLowerCase().includes("10%") ||
-					claim.toLowerCase().includes("welcome10") ||
-					claim.toLowerCase().includes("sign up");
-				return (
-					<span
-						key={claim}
-						onClick={
-							isPromo
-								? () => window.dispatchEvent(new Event("victory:open-signup"))
-								: undefined
-						}
-						style={isPromo ? { cursor: "pointer", textDecoration: "underline" } : undefined}
-						title={isPromo ? "Click to claim 10% off" : undefined}
-					>
-						{claim}
-					</span>
-				);
-			})}
+			{claims.map((item) => (
+				<span
+					key={item.text}
+					onClick={
+						item.isPromo
+							? () => window.dispatchEvent(new Event("victory:open-signup"))
+							: undefined
+					}
+					style={item.isPromo ? { cursor: "pointer", textDecoration: "underline" } : undefined}
+					title={item.isPromo ? `Click to claim ${settings.welcomePercent}% off` : undefined}
+				>
+					{item.text}
+				</span>
+			))}
 		</div>
 	);
 }
@@ -275,7 +288,11 @@ export function ShopFooter(props: {
 	canInstall?: boolean;
 	onInstall?: () => void;
 }) {
-	const socials = Object.entries(SHOP.footer.socials).filter(([, href]) => href.trim());
+	const settings = useStoreSettings();
+	const socials = [
+		["instagram", settings.instagramUrl],
+		["tiktok", settings.tiktokUrl],
+	].filter(([, href]) => href.trim().length > 0);
 	// shop: one row of links, the © line and the socials; nothing decorative.
 	return (
 		<footer className="m-foot">

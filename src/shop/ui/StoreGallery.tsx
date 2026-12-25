@@ -2,7 +2,8 @@ import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { DEFAULT_GALLERY_PHOTOS, type GalleryPhoto } from "../../custom/store-profile";
 import { isVideoUrl } from "../../lib/firebase";
-import { fetchFirestoreGallery } from "../firestore-store";
+import { isSupabaseConfigured } from "../../lib/supabase";
+import { fetchSupabaseGallery } from "../supabase-store";
 
 const GALLERY_STYLES = `
 .gl-wrap { max-width: 1296px; margin: 0 auto; padding: 28px var(--pad) 72px; }
@@ -41,20 +42,23 @@ export function StoreGallery() {
 	useEffect(() => {
 		const loadGallery = async () => {
 			const merged = new Map<string, GalleryPhoto>();
-			try {
-				const fsPhotos = await fetchFirestoreGallery();
-				for (const item of fsPhotos) merged.set(item.id, item);
-			} catch {
-				// fallback to local + defaults
-			}
-			try {
-				const extra = JSON.parse(localStorage.getItem("victory_store_gallery") || "[]");
-				if (Array.isArray(extra)) {
-					for (const item of extra as GalleryPhoto[]) {
-						if (item?.id && !merged.has(item.id)) merged.set(item.id, item);
-					}
+			if (isSupabaseConfigured) {
+				try {
+					const sbPhotos = await fetchSupabaseGallery();
+					for (const item of sbPhotos) merged.set(item.id, item);
+				} catch {
+					// fallback to defaults below
 				}
-			} catch {}
+			} else {
+				try {
+					const extra = JSON.parse(localStorage.getItem("victory_store_gallery") || "[]");
+					if (Array.isArray(extra)) {
+						for (const item of extra as GalleryPhoto[]) {
+							if (item?.id && !merged.has(item.id)) merged.set(item.id, item);
+						}
+					}
+				} catch {}
+			}
 			for (const def of DEFAULT_GALLERY_PHOTOS) {
 				if (!merged.has(def.id)) merged.set(def.id, def);
 			}

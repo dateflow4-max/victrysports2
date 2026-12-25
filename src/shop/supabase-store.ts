@@ -7,6 +7,11 @@ import {
 	readLocalOrders,
 } from "./custom-orders";
 import { type CustomPieceInput, type ShoeColorwayInput, starterPiecesAsInputs } from "./dev-catalog";
+import {
+	DEFAULT_STORE_SETTINGS,
+	setStoreSettingsCache,
+	type StoreSettings,
+} from "./store-settings";
 
 export type SupabasePieceRow = {
 	slug: string;
@@ -826,7 +831,7 @@ export async function upsertSupabaseCustomer(input: {
 		name: cleanName,
 		email: cleanEmail,
 		phone: cleanPhone,
-		promoCode: input.promoCode || "WELCOME10",
+		promoCode: input.promoCode ?? "",
 		wishlist: Array.isArray(input.wishlist) ? input.wishlist : [],
 		authUserId: input.authUserId ?? null,
 		createdAt: now,
@@ -994,4 +999,134 @@ export async function syncSupabaseCustomerWishlist(
 	}
 }
 
+export function subscribeSupabaseCustomers(
+	onCustomers: (result: {
+		customers: CustomerProfileRecord[];
+		source: "supabase" | "local";
+		error?: string;
+	}) => void,
+): () => void {
+	if (typeof window === "undefined") return () => {};
+	void fetchSupabaseCustomers().then(onCustomers);
+	if (!isSupabaseConfigured) return () => {};
+
+	const channel = supabase
+		.channel("public:customers-realtime")
+		.on(
+			"postgres_changes",
+			{ event: "*", schema: "public", table: "customers" },
+			() => {
+				void fetchSupabaseCustomers().then(onCustomers);
+			},
+		)
+		.subscribe();
+
+	return () => {
+		void supabase.removeChannel(channel);
+	};
+}
+
+export function subscribeSupabaseStorefrontSync(handlers: {
+	onPieces?: (pieces: CustomPieceInput[]) => void;
+	onPieceDeleted?: (slug: string) => void;
+	onCategories?: (categories: StoreCategory[]) => void;
+	onGalleryChange?: () => void;
+}): () => void {
+	if (typeof window === "undefined" || !isSupabaseConfigured) return () => {};
+
+	const channel = supabase
+		.channel("public:storefront-realtime")
+		.on(
+			"postgres_changes",
+			{ event: "*", schema: "public", table: "pieces" },
+			(payload) => {
+				if (payload.eventType === "DELETE") {
+					const deletedSlug = String((payload.old as { slug?: unknown } | null)?.slug ?? "").trim();
+					if (deletedSlug) {
+						handlers.onPieceDeleted?.(deletedSlug);
+					}
+				}
+				void supabase
+					.from("pieces")
+					.select("*")
+					.eq("hidden", false)
+					.order("sort", { ascending: true })
+					.limit(120)
+					.then(({ data, error }) => {
+						if (error) return;
+						const nextPieces = (data || []).map((row) => rowToCustomPiece(row as SupabasePieceRow));
+						handlers.onPieces?.(nextPieces);
+						window.dispatchEvent(new Event("victory:admin-update"));
+					});
+			},
+		)
+		.on(
+			"postgres_changes",
+			{ event: "*", schema: "public", table: "categories" },
+			() => {
+				void supabase
+					.from("categories")
+					.select("*")
+					.order("sort", { ascending: true })
+					.limit(100)
+					.then(({ data, error }) => {
+						if (error) return;
+						const nextCats = (data || []).map((row) => ({
+							id: String(row.id),
+							label: String(row.label),
+							isDefault: Boolean(row.is_default),
+						}));
+						handlers.onCategories?.(nextCats);
+						window.dispatchEvent(new Event("victory:categories-update"));
+					});
+			},
+		)
+		.on(
+			"postgres_changes",
+			{ event: "*", schema: "public", table: "gallery" },
+			(payload) => {
+				if (payload.eventType === "DELETE") {
+					const deletedId = String((payload.old as { id?: unknown } | null)?.id ?? "").trim();
+					if (deletedId) {
+						try {
+							const raw = window.localStorage.getItem("victory_store_gallery");
+							if (raw) {
+								const parsed = JSON.parse(raw) as Array<{ id?: string }>;
+								if (Array.isArray(parsed)) {
+									window.localStorage.setItem(
+										"victory_store_gallery",
+										JSON.stringify(parsed.filter((item) => item?.id !== deletedId)),
+									);
+								}
+							}
+						} catch {}
+					}
+				}
+				handlers.onGalleryChange?.();
+				window.dispatchEvent(new Event("victory:admin-update"));
+			},
+		)
+		.on(
+			"postgres_changes",
+			{ event: "*", schema: "public", table: "store_settings" },
+			(payload) => {
+				if (payload.eventType === "DELETE") {
+					setStoreSettingsCache(DEFAULT_STORE_SETTINGS);
+					return;
+				}
+				const newRow = payload.new as { data?: Partial<StoreSettings>; updated_at?: string } | null;
+				if (newRow?.data && typeof newRow.data === "object") {
+					setStoreSettingsCache({
+						...(newRow.data as StoreSettings),
+						updatedAt: typeof newRow.updated_at === "string" ? newRow.updated_at : new Date().toISOString(),
+					});
+				}
+			},
+		)
+		.subscribe();
+
+	return () => {
+		void supabase.removeChannel(channel);
+	};
+}
 

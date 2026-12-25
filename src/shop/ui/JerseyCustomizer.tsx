@@ -4,6 +4,7 @@ import { VICTORY_PROFILE } from "../../custom/store-profile";
 import { useCartStore } from "../../lib/cart";
 import { money } from "../../lib/checkout/order";
 import { listAllCatalogPieces, UGX } from "../dev-catalog";
+import { getTeamDiscountPercent, useStoreSettings } from "../store-settings";
 import { BackLink } from "./Back";
 
 type WizardStep = 1 | 2 | 3 | 4 | 5 | 6;
@@ -832,6 +833,7 @@ function getPickableJerseys(teamOnly: boolean): PickableJersey[] {
 }
 
 export function JerseyCustomizer() {
+	const storeSettings = useStoreSettings();
 	const search = useRouterState({
 		select: (state) => (state.location.search as Record<string, unknown>) ?? {},
 	});
@@ -926,11 +928,7 @@ export function JerseyCustomizer() {
 	const activePiece = selectedJersey ?? jerseys[0] ?? FALLBACK_JERSEYS[0]!;
 
 	const teamDiscountPercent = isTeamOrder
-		? teamQuantity >= 20
-			? 15
-			: teamQuantity >= 10
-				? 10
-				: 5
+		? getTeamDiscountPercent(storeSettings, teamQuantity)
 		: 0;
 
 	const singleUnitPrice = activePiece.price + selectedPatch.cost + sleeveOption.cost;
@@ -1093,7 +1091,7 @@ export function JerseyCustomizer() {
 			`Crest: ${resolvedCrestLabel}`,
 			`Sponsor: ${resolvedSponsorLabel}`,
 			...(patchShortLabel ? [patchShortLabel] : []),
-			...(isTeamOrder ? [`${teamDiscountPercent}% Squad Discount`] : []),
+			...(isTeamOrder && teamDiscountPercent > 0 ? [`${teamDiscountPercent}% Squad Discount`] : []),
 		];
 
 		useCartStore.getState().addLine({
@@ -1106,11 +1104,13 @@ export function JerseyCustomizer() {
 			slug: activePiece.slug,
 			size: isTeamOrder ? (sizeBreakdownLabel || `Squad (${teamQuantity} Kits)`) : selectedSize,
 			quantity: isTeamOrder ? teamQuantity : 1,
-			shown: { units: totalPrice, money: UGX },
+			shown: { units: isTeamOrder ? discountedUnitPrice : singleUnitPrice, money: UGX },
 			customSpec: {
 				category: isTeamOrder ? "team_kit" : "custom_jersey",
 				modeLabel: isTeamOrder
-					? `Team Squad Order (${teamQuantity} Kits · ${teamDiscountPercent}% Bulk Discount)`
+					? teamDiscountPercent > 0
+						? `Team Squad Order (${teamQuantity} Kits · ${teamDiscountPercent}% Bulk Discount)`
+						: `Team Squad Order (${teamQuantity} Kits)`
 					: "Official Jersey Printing",
 				playerName: customName.trim() || undefined,
 				playerNumber: customNumber.trim() || undefined,
@@ -1125,7 +1125,7 @@ export function JerseyCustomizer() {
 					? (sizeBreakdownLabel || `Squad Mixed Sizes (${teamQuantity} Kits)`)
 					: selectedSize,
 				teamQuantity: isTeamOrder ? teamQuantity : undefined,
-				squadDiscount: isTeamOrder ? `${teamDiscountPercent}%` : undefined,
+				squadDiscount: isTeamOrder && teamDiscountPercent > 0 ? `${teamDiscountPercent}%` : undefined,
 				notes: isTeamOrder && sizeBreakdownLabel ? `Sizes: ${sizeBreakdownLabel}` : undefined,
 			},
 		});
@@ -1144,7 +1144,7 @@ export function JerseyCustomizer() {
 					`- Jersey: ${activePiece.title}`,
 					`- Squad Quantity: ${teamQuantity} Kits`,
 					`- Size Breakdown: ${sizeBreakdownLabel || "To confirm on WhatsApp"}`,
-					`- Bulk Discount: ${teamDiscountPercent}% OFF`,
+					...(teamDiscountPercent > 0 ? [`- Bulk Discount: ${teamDiscountPercent}% OFF`] : []),
 					`- Unit Price: UGX ${discountedUnitPrice.toLocaleString("en-US")} each`,
 					`- Grand Total: UGX ${totalPrice.toLocaleString("en-US")}`,
 					`- Sleeve Style: ${sleeveOption.id}`,
@@ -1277,9 +1277,11 @@ export function JerseyCustomizer() {
 										<div className="jc-team-card">
 											<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
 												<span style={{ fontSize: 13.5, fontWeight: 800 }}>Slide Squad Size</span>
-												<span style={{ fontSize: 12.5, fontWeight: 800, color: "var(--accent)" }}>
-													{teamDiscountPercent}% Bulk Discount
-												</span>
+												{teamDiscountPercent > 0 ? (
+													<span style={{ fontSize: 12.5, fontWeight: 800, color: "var(--accent)" }}>
+														{teamDiscountPercent}% Bulk Discount
+													</span>
+												) : null}
 											</div>
 											<div className="jc-slider-wrap">
 												<div
@@ -1720,9 +1722,11 @@ export function JerseyCustomizer() {
 						<div className="jc-team-card">
 							<div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
 								<span style={{ fontSize: 13.5, fontWeight: 800 }}>Squad Quantity</span>
-								<span style={{ fontSize: 12.5, fontWeight: 800, color: "var(--accent)" }}>
-									{teamDiscountPercent}% Bulk Discount
-								</span>
+								{teamDiscountPercent > 0 ? (
+									<span style={{ fontSize: 12.5, fontWeight: 800, color: "var(--accent)" }}>
+										{teamDiscountPercent}% Bulk Discount
+									</span>
+								) : null}
 							</div>
 							<div className="jc-slider-wrap">
 								<div

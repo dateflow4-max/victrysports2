@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import {
 	type CustomerProfileRecord,
 	fetchSupabaseCustomers,
+	subscribeSupabaseCustomers,
 } from "../../shop/supabase-store";
 
 export function CustomersTab() {
@@ -22,8 +23,14 @@ export function CustomersTab() {
 	}, []);
 
 	useEffect(() => {
-		void load();
-	}, [load]);
+		const unsub = subscribeSupabaseCustomers((res) => {
+			setCustomers(res.customers);
+			setSource(res.source);
+			setError(res.error ?? null);
+			setLoading(false);
+		});
+		return () => unsub();
+	}, []);
 
 	const filtered = useMemo(() => {
 		const q = query.trim().toLowerCase();
@@ -123,8 +130,8 @@ export function CustomersTab() {
 									</div>
 								</div>
 								<div className="ad-row" style={{ gap: 8, flexWrap: "wrap" }}>
-									<span className="ad-badge" data-tone="good">
-										{cust.promoCode || "WELCOME10"}
+									<span className="ad-badge" data-tone={cust.promoCode ? "good" : undefined}>
+										{cust.promoCode || "—"}
 									</span>
 									<span className="ad-badge">
 										♥ {Array.isArray(cust.wishlist) ? cust.wishlist.length : 0} saved

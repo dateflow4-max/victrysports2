@@ -42,7 +42,7 @@ export default async function keepAlive() {
 
 	// Query real storefront tables so Postgres registers genuine daily activity.
 	// Using multiple lightweight LIMIT 1 reads guarantees success even if one table is empty or RLS-restricted.
-	const tables = ["pieces", "categories", "gallery", "analytics"];
+	const tables = ["pieces", "categories", "gallery", "orders", "customers", "analytics"];
 	let anySuccess = false;
 
 	for (const table of tables) {

@@ -4,6 +4,7 @@ import { SHOP } from "../../custom/shop.config";
 import { isSupabaseConfigured, supabase } from "../../lib/supabase";
 import { useWishlistStore, type WishlistItem } from "../../lib/wishlist";
 import { signUp as recordLead } from "../signup.functions";
+import { useStoreSettings } from "../store-settings";
 import {
 	fetchSupabaseCustomerByEmail,
 	upsertSupabaseCustomer,
@@ -55,7 +56,9 @@ export function SignupModal({ open, onClose }: SignupModalProps) {
 	const replaceWishlist = useWishlistStore((s) => s.replaceItems);
 	const shakeTimerRef = useRef<number | null>(null);
 
-	const promoCode = SHOP.signup.code || "WELCOME10";
+	const settings = useStoreSettings();
+	const welcomeEnabled = settings.welcomeDiscountEnabled && settings.welcomePercent > 0;
+	const promoCode = welcomeEnabled ? (settings.welcomeCode || SHOP.signup.code || "") : "";
 
 	useEffect(() => {
 		setMounted(true);
@@ -365,12 +368,16 @@ export function SignupModal({ open, onClose }: SignupModalProps) {
 								? `Welcome, ${profile?.name || "Member"}`
 								: mode === "signin"
 									? "Sign In"
-									: "Create Account · 10% Off"}
+									: welcomeEnabled
+										? `Create Account · ${settings.welcomePercent}% Off`
+										: "Create Account"}
 						</strong>
 						<div style={{ fontSize: 12, color: "#5D5C57", marginTop: 2 }}>
 							{mode === "welcome"
 								? "Profile & wishlist synced"
-								: "Save your wishlist and unlock code " + promoCode}
+								: welcomeEnabled && promoCode
+									? `Save your wishlist and unlock code ${promoCode}`
+									: "Save your wishlist and track your orders"}
 						</div>
 					</div>
 					<button
@@ -514,7 +521,11 @@ export function SignupModal({ open, onClose }: SignupModalProps) {
 								disabled={submitting}
 								style={{ marginTop: 4 }}
 							>
-								{submitting ? "Creating account..." : `Sign Up & Unlock ${promoCode}`}
+								{submitting
+									? "Creating account..."
+									: welcomeEnabled && promoCode
+										? `Sign Up & Unlock ${promoCode}`
+										: "Create Account"}
 							</button>
 						</form>
 					) : null}
@@ -593,44 +604,46 @@ export function SignupModal({ open, onClose }: SignupModalProps) {
 								</div>
 							</div>
 
-							<div
-								style={{
-									border: "2px dashed #2236FF",
-									borderRadius: 12,
-									padding: "10px 12px",
-									background: "rgba(34, 54, 255, 0.05)",
-									display: "flex",
-									justifyContent: "space-between",
-									alignItems: "center",
-									gap: 10,
-								}}
-							>
-								<div>
-									<div style={{ fontSize: 11, color: "#6b7280", fontWeight: 600 }}>
-										10% Welcome Code
-									</div>
-									<strong style={{ fontSize: 18, letterSpacing: 1.5, color: "#2236FF", fontFamily: "monospace" }}>
-										{profile.promoCode || promoCode}
-									</strong>
-								</div>
-								<button
-									type="button"
-									onClick={handleCopyCode}
+							{welcomeEnabled && promoCode ? (
+								<div
 									style={{
-										background: copied ? "#16a34a" : "#2236FF",
-										color: "#ffffff",
-										border: "none",
-										padding: "8px 14px",
-										borderRadius: 999,
-										fontSize: 12,
-										fontWeight: 700,
-										whiteSpace: "nowrap",
-										cursor: "pointer",
+										border: "2px dashed #2236FF",
+										borderRadius: 12,
+										padding: "10px 12px",
+										background: "rgba(34, 54, 255, 0.05)",
+										display: "flex",
+										justifyContent: "space-between",
+										alignItems: "center",
+										gap: 10,
 									}}
 								>
-									{copied ? "Copied ✓" : "Copy"}
-								</button>
-							</div>
+									<div>
+										<div style={{ fontSize: 11, color: "#6b7280", fontWeight: 600 }}>
+											{settings.welcomePercent}% Welcome Code
+										</div>
+										<strong style={{ fontSize: 18, letterSpacing: 1.5, color: "#2236FF", fontFamily: "monospace" }}>
+											{promoCode}
+										</strong>
+									</div>
+									<button
+										type="button"
+										onClick={handleCopyCode}
+										style={{
+											background: copied ? "#16a34a" : "#2236FF",
+											color: "#ffffff",
+											border: "none",
+											padding: "8px 14px",
+											borderRadius: 999,
+											fontSize: 12,
+											fontWeight: 700,
+											whiteSpace: "nowrap",
+											cursor: "pointer",
+										}}
+									>
+										{copied ? "Copied ✓" : "Copy"}
+									</button>
+								</div>
+							) : null}
 
 							<div style={{ display: "flex", gap: 8 }}>
 								<button

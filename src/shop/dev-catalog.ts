@@ -154,6 +154,46 @@ export function setFirestoreCatalogCache(pieces: CustomPieceInput[]): void {
 	}
 }
 
+export function evictLocalPieceCache(slug: string): void {
+	const clean = slug.trim();
+	if (!clean) return;
+	const g = globalThis as GlobalWithCustomPieces;
+	if (Array.isArray(g.__victoryFirestorePieces)) {
+		g.__victoryFirestorePieces = g.__victoryFirestorePieces.filter((entry) => entry.slug !== clean);
+	}
+	if (Array.isArray(g.__victoryCustomPieces)) {
+		g.__victoryCustomPieces = g.__victoryCustomPieces.filter((entry) => entry.slug !== clean);
+	}
+	if (g.__victoryPieceOverrides && clean in g.__victoryPieceOverrides) {
+		delete g.__victoryPieceOverrides[clean];
+	}
+	if (typeof window !== "undefined") {
+		try {
+			const existingRaw = window.localStorage.getItem(CUSTOM_PIECES_STORAGE_KEY);
+			if (existingRaw) {
+				const existing = JSON.parse(existingRaw) as CustomPieceInput[];
+				if (Array.isArray(existing)) {
+					window.localStorage.setItem(
+						CUSTOM_PIECES_STORAGE_KEY,
+						JSON.stringify(existing.filter((entry) => entry.slug !== clean)),
+					);
+				}
+			}
+			const ovRaw = window.localStorage.getItem(PIECE_OVERRIDES_STORAGE_KEY);
+			if (ovRaw) {
+				const ov = JSON.parse(ovRaw) as Record<string, PieceOverride>;
+				if (ov && typeof ov === "object" && clean in ov) {
+					delete ov[clean];
+					window.localStorage.setItem(PIECE_OVERRIDES_STORAGE_KEY, JSON.stringify(ov));
+				}
+			}
+		} catch {
+			// ignore storage errors
+		}
+		window.dispatchEvent(new Event("victory:admin-update"));
+	}
+}
+
 export function starterPiecesAsInputs(): CustomPieceInput[] {
 	return BASE_PIECES.map((piece) => {
 		const photos =

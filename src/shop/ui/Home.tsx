@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { SHOP } from "../../custom/shop.config";
 import type { HomeData } from "../catalog.functions";
+import { getMaxTeamDiscountPercent, useStoreSettings } from "../store-settings";
 import { Stars } from "./Cards";
 import { ProductPageView } from "./Pages";
 
@@ -467,6 +468,8 @@ a.vs-signup-secondary:hover {
 export function TeamJerseysBanner() {
 	const [activeIndex, setActiveIndex] = useState(0);
 	const [paused, setPaused] = useState(false);
+	const settings = useStoreSettings();
+	const maxTeamDiscount = getMaxTeamDiscountPercent(settings);
 	const { ref, visible } = useScrollReveal<HTMLDivElement>();
 	const { ref: apertureRef, progress } = useScrollAperture<HTMLDivElement>();
 
@@ -524,10 +527,12 @@ export function TeamJerseysBanner() {
 								<span className="tm-banner-stat-label">Max Kits</span>
 								<span className="tm-banner-stat-value">50</span>
 							</div>
-							<div className="tm-banner-stat">
-								<span className="tm-banner-stat-label">Discount</span>
-								<span className="tm-banner-stat-value">Up to 15%</span>
-							</div>
+							{maxTeamDiscount > 0 ? (
+								<div className="tm-banner-stat">
+									<span className="tm-banner-stat-label">Discount</span>
+									<span className="tm-banner-stat-value">Up to {maxTeamDiscount}%</span>
+								</div>
+							) : null}
 						</div>
 					</div>
 
@@ -600,6 +605,7 @@ export function Reviews() {
 
 export function Signup(props?: { onOpenSignup?: () => void }) {
 	const { ref, visible } = useScrollReveal<HTMLElement>();
+	const settings = useStoreSettings();
 	const handleOpen = () => {
 		if (props?.onOpenSignup) props.onOpenSignup();
 		else window.dispatchEvent(new Event("victory:open-signup"));
@@ -611,8 +617,16 @@ export function Signup(props?: { onOpenSignup?: () => void }) {
 				className={`hs-reveal${visible ? " is-visible" : ""}`}
 				style={{ display: "flex", flexDirection: "column", gap: 10, alignItems: "center" }}
 			>
-				<h2 className="vs-signup-title">10% Off Your First Piece</h2>
-				<p className="vs-signup-sub">Get your welcome code in seconds.</p>
+				<h2 className="vs-signup-title">
+					{settings.welcomeDiscountEnabled && settings.welcomePercent > 0
+						? `${settings.welcomePercent}% Off Your First Piece`
+						: "Save Your Favorites"}
+				</h2>
+				<p className="vs-signup-sub">
+					{settings.welcomeDiscountEnabled && settings.welcomePercent > 0
+						? "Get your welcome code in seconds."
+						: "Create your account for a synced wishlist and faster orders."}
+				</p>
 			</div>
 			<div className={`vs-signup-actions hs-reveal hs-reveal-delay${visible ? " is-visible" : ""}`}>
 				<button type="button" className="vs-signup-primary" onClick={handleOpen}>
