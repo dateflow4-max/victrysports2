@@ -523,9 +523,19 @@ export function PiecePage(props: { data: PiecesData; slug: string }) {
 											{inBag ? "In your bag" : SHOP.addLabel}
 										</button>
 										{piece.customizable !== false && !isGear && piece.category !== "footwear" && (
-											<Link className="p-btn" to="/customize" search={{ piece: piece.slug }}>
-												Customize
-											</Link>
+											<>
+												<Link className="p-btn" to="/customize" search={{ piece: piece.slug }}>
+													Customize
+												</Link>
+												<Link
+													className="p-btn"
+													to="/customize"
+													search={{ piece: piece.slug, mode: "team" }}
+													style={{ borderColor: "var(--accent)", color: "var(--accent)" }}
+												>
+													Order for a Team (5–50)
+												</Link>
+											</>
 										)}
 									</>
 								)}

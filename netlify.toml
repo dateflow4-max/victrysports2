@@ -5,6 +5,43 @@
 [build.environment]
   NODE_VERSION = "22"
 
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+
+[functions."keep-alive"]
+  schedule = "0 8 * * *"
+
 [dev]
   command = "npm run dev"
   port = 3000
+
+[[redirects]]
+  from = "/llms.txt"
+  to = "/.netlify/functions/seo-feed?type=llms"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/llms-full.txt"
+  to = "/.netlify/functions/seo-feed?type=llms"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/sitemap.xml"
+  to = "/.netlify/functions/seo-feed?type=sitemap"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/robots.txt"
+  to = "/.netlify/functions/seo-feed?type=robots"
+  status = 200
+  force = true
+
+[[redirects]]
+  from = "/products-schema.json"
+  to = "/.netlify/functions/seo-feed?type=schema"
+  status = 200
+  force = true

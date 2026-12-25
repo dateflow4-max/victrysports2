@@ -6,6 +6,8 @@ import { useWishlistStore } from "../../lib/wishlist";
 import { listAllCatalogPieces } from "../dev-catalog";
 import { smartFilterAndSort } from "../smart-search";
 import { listAllShoes } from "../footwear-catalog";
+import { logVisitorEvent } from "../supabase-store";
+import { SignupModal } from "./SignupModal";
 
 // The storefront's announcement bar, header and footer. Nothing here links
 // to /admin: the owner reaches it by its address.
@@ -30,7 +32,9 @@ function useScrollFade() {
 	const pathname = useRouterState({ select: (s) => s.location.pathname });
 
 	useEffect(() => {
-		if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+		if (typeof window === "undefined") return;
+		logVisitorEvent(pathname || "/");
+		if (typeof IntersectionObserver === "undefined") return;
 		const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 		if (reduceMotion) return;
 
@@ -97,9 +101,26 @@ export function AnnouncementBar() {
 	if (claims.length === 0) return null;
 	return (
 		<div className="m-bar">
-			{claims.map((claim) => (
-				<span key={claim}>{claim}</span>
-			))}
+			{claims.map((claim) => {
+				const isPromo =
+					claim.toLowerCase().includes("10%") ||
+					claim.toLowerCase().includes("welcome10") ||
+					claim.toLowerCase().includes("sign up");
+				return (
+					<span
+						key={claim}
+						onClick={
+							isPromo
+								? () => window.dispatchEvent(new Event("victory:open-signup"))
+								: undefined
+						}
+						style={isPromo ? { cursor: "pointer", textDecoration: "underline" } : undefined}
+						title={isPromo ? "Click to claim 10% off" : undefined}
+					>
+						{claim}
+					</span>
+				);
+			})}
 		</div>
 	);
 }
@@ -149,6 +170,10 @@ function NavLinks(props: { onPick?: () => void }) {
 					<Link key={link.label} to={link.to} params={link.params} onClick={props.onPick}>
 						<span>{link.label}</span>
 					</Link>
+				) : "search" in link && link.search ? (
+					<Link key={link.label} to={link.to} search={link.search} onClick={props.onPick}>
+						<span>{link.label}</span>
+					</Link>
 				) : (
 					<Link key={link.label} to={link.to} onClick={props.onPick}>
 						<span>{link.label}</span>
@@ -165,9 +190,16 @@ export function ShopHeader(props: {
 	onCartOpen: () => void;
 }) {
 	const [menu, setMenu] = useState(false);
+	const [signupOpen, setSignupOpen] = useState(false);
 	const mobileWrapRef = useRef<HTMLDivElement>(null);
 	const wishlistCount = useWishlistStore((state) => state.items.length);
 	useScrollFade();
+
+	useEffect(() => {
+		const handleOpen = () => setSignupOpen(true);
+		window.addEventListener("victory:open-signup", handleOpen);
+		return () => window.removeEventListener("victory:open-signup", handleOpen);
+	}, []);
 
 	useEffect(() => {
 		if (!menu && mobileWrapRef.current && document.activeElement instanceof HTMLElement) {
@@ -178,58 +210,61 @@ export function ShopHeader(props: {
 	}, [menu]);
 
 	return (
-		<header className="m-head">
-			<div className="m-head-row">
-				<button type="button" className="m-icon m-menu-btn" aria-expanded={menu} aria-label={menu ? "Close menu" : "Open menu"} onClick={() => setMenu(!menu)}>
-					<MenuIcon open={menu} />
-				</button>
-				<nav className="m-nav" aria-label="Shop">
-					<NavLinks />
-				</nav>
-				<Link to="/" className="m-brand" aria-label={`${props.storeName} home`} onClick={() => setMenu(false)}>
-					<Lockup name={props.storeName} />
-				</Link>
-				<div className="m-actions">
-					<Link
-						to="/wishlist"
-						className="m-hbtn-wish"
-						aria-label={`Wishlist, ${wishlistCount} items`}
-						title="Wishlist"
-					>
-						<svg width="16" height="16" viewBox="0 0 24 24" fill={wishlistCount > 0 ? "#ef4444" : "none"} stroke={wishlistCount > 0 ? "#ef4444" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-							<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
-						</svg>
-						{wishlistCount > 0 ? <span className="m-hbtn-count">{wishlistCount}</span> : null}
-					</Link>
-					<button
-						type="button"
-						className="m-hbtn-bag"
-						data-bag-target="desktop"
-						onClick={props.onCartOpen}
-						aria-label={`Open bag, ${props.cartCount} items`}
-						title="Shopping Bag"
-					>
-						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-							<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
-							<line x1="3" y1="6" x2="21" y2="6" />
-							<path d="M16 10a4 4 0 0 1-8 0" />
-						</svg>
-						<span className="m-hbtn-count">{props.cartCount}</span>
+		<>
+			<header className="m-head">
+				<div className="m-head-row">
+					<button type="button" className="m-icon m-menu-btn" aria-expanded={menu} aria-label={menu ? "Close menu" : "Open menu"} onClick={() => setMenu(!menu)}>
+						<MenuIcon open={menu} />
 					</button>
-				</div>
-			</div>
-			<div
-				ref={mobileWrapRef}
-				className={menu ? "m-mobile-wrap is-open" : "m-mobile-wrap"}
-				inert={!menu ? true : undefined}
-			>
-				<div className="m-mobile-inner">
-					<nav className="m-mobile-nav" aria-label="Shop">
-						<NavLinks onPick={() => setMenu(false)} />
+					<nav className="m-nav" aria-label="Shop">
+						<NavLinks />
 					</nav>
+					<Link to="/" className="m-brand" aria-label={`${props.storeName} home`} onClick={() => setMenu(false)}>
+						<Lockup name={props.storeName} />
+					</Link>
+					<div className="m-actions">
+						<Link
+							to="/wishlist"
+							className="m-hbtn-wish"
+							aria-label={`Wishlist, ${wishlistCount} items`}
+							title="Wishlist"
+						>
+							<svg width="16" height="16" viewBox="0 0 24 24" fill={wishlistCount > 0 ? "#ef4444" : "none"} stroke={wishlistCount > 0 ? "#ef4444" : "currentColor"} strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+								<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z" />
+							</svg>
+							{wishlistCount > 0 ? <span className="m-hbtn-count">{wishlistCount}</span> : null}
+						</Link>
+						<button
+							type="button"
+							className="m-hbtn-bag"
+							data-bag-target="desktop"
+							onClick={props.onCartOpen}
+							aria-label={`Open bag, ${props.cartCount} items`}
+							title="Shopping Bag"
+						>
+							<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+								<path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z" />
+								<line x1="3" y1="6" x2="21" y2="6" />
+								<path d="M16 10a4 4 0 0 1-8 0" />
+							</svg>
+							<span className="m-hbtn-count">{props.cartCount}</span>
+						</button>
+					</div>
 				</div>
-			</div>
-		</header>
+				<div
+					ref={mobileWrapRef}
+					className={menu ? "m-mobile-wrap is-open" : "m-mobile-wrap"}
+					inert={!menu ? true : undefined}
+				>
+					<div className="m-mobile-inner">
+						<nav className="m-mobile-nav" aria-label="Shop">
+							<NavLinks onPick={() => setMenu(false)} />
+						</nav>
+					</div>
+				</div>
+			</header>
+			<SignupModal open={signupOpen} onClose={() => setSignupOpen(false)} />
+		</>
 	);
 }
 
@@ -246,6 +281,7 @@ export function ShopFooter(props: {
 		<footer className="m-foot">
 			<nav className="m-foot-links" aria-label="Help">
 				<Link to="/collections/$label" params={{ label: "all" }}>Products</Link>
+				<Link to="/customize" search={{ mode: "team" }}>Team Jerseys</Link>
 				<Link to="/footwear">Footwear</Link>
 				<Link to="/gallery">Gallery</Link>
 				<Link to="/track">Track your order</Link>
@@ -366,6 +402,14 @@ export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => vo
 									onClick={() => setSheet("none")}
 								>
 									Jerseys &amp; Clubs
+								</Link>
+								<Link
+									to="/customize"
+									search={{ mode: "team" }}
+									onClick={() => setSheet("none")}
+									style={{ color: "var(--accent)", fontWeight: 800 }}
+								>
+									Team Jerseys (5–50 Kits · Bulk Discount)
 								</Link>
 								<Link
 									to="/collections/$label"

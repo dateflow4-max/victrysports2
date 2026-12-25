@@ -614,6 +614,59 @@ ol.ad-list { list-style: decimal; }
 	justify-content: space-between;
 	gap: 8px;
 }
+.ad-flow-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 999px;
+	font-size: 11px;
+	font-weight: 700;
+	letter-spacing: 0.02em;
+	background: #eef2ff;
+	color: #1e3a8a;
+	border: 1px solid #c7d2fe;
+	margin-left: 6px;
+}
+.ad-prompt-box {
+	display: grid;
+	gap: 6px;
+	padding: 9px 10px;
+	border-radius: 10px;
+	border: 1px dashed #93c5fd;
+	background: #f8fafc;
+}
+.ad-prompt-head {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+	flex-wrap: wrap;
+}
+.ad-prompt-head strong {
+	font-size: 12px;
+	color: #1e3a8a;
+}
+.ad-prompt-text {
+	margin: 0;
+	padding: 8px 9px;
+	border-radius: 8px;
+	background: #ffffff;
+	border: 1px solid #e2e8f0;
+	font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+	font-size: 11px;
+	line-height: 1.45;
+	color: #334155;
+	white-space: pre-wrap;
+	word-break: break-word;
+	max-height: 104px;
+	overflow-y: auto;
+}
+.ad-input.is-error,
+.ad-select.is-error {
+	border-color: #ef4444 !important;
+	background: #fff8f8 !important;
+	box-shadow: 0 0 0 3px rgba(239, 68, 68, 0.14);
+}
 
 @media (max-width: 640px) {
 	.ad-wrap { padding: 18px 12px 56px; }

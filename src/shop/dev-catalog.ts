@@ -46,14 +46,28 @@ type Piece = {
 	measures?: Record<"pit_to_pit" | "length", string> | Record<"waist" | "inseam", string>;
 	price: number;
 	sold?: boolean;
+	stockCount?: number;
 	description: string;
 	photos?: string[];
 	category?: string;
 	tag?: string;
 	showOnRack?: boolean;
 	customizable?: boolean;
+	teamEligible?: boolean;
 	colorways?: ShoeColorwayInput[];
 };
+
+export const CONDITION_PRIORITY_OPTIONS = [
+	{ value: "👑 Top Priority / Pin to Top (#1 on Rack)", label: "👑 Top Priority / Pin to Top (#1 on Rack)", hint: "Pinned #1 at the front of the home rail" },
+	{ value: "⭐ High Priority / Featured (Top 3 on Rack)", label: "⭐ High Priority / Featured (Top 3 on Rack)", hint: "Featured in top 3 on rack & catalog" },
+	{ value: "✨ Brand New / Fresh Drop", label: "✨ Brand New / Fresh Drop", hint: "Highlighted as fresh arrival" },
+	{ value: "🏆 Mint Condition (10/10)", label: "🏆 Mint Condition (10/10)", hint: "Flawless unworn / archive grade" },
+	{ value: "💎 Near Mint (9/10)", label: "💎 Near Mint (9/10)", hint: "Crisp vintage, minimal wear" },
+	{ value: "🎖️ Excellent Vintage (8/10)", label: "🎖️ Excellent Vintage (8/10)", hint: "Great vintage drape & crest" },
+	{ value: "⚡ Good Condition (7/10)", label: "⚡ Good Condition (7/10)", hint: "Clean match wear, light signs of use" },
+	{ value: "⚽ Match Worn / Fair (6/10)", label: "⚽ Match Worn / Fair (6/10)", hint: "Authentic match wear character" },
+	{ value: "🏷️ Standard Archive", label: "🏷️ Standard Archive", hint: "Standard catalog placement" },
+] as const;
 
 export const BASE_PIECES: Piece[] = [
 	{ slug: "racing-stripe-football-jersey", title: "Portugal Ronaldo #7 Polo Jersey", era: "Y2K", condition: "9/10", size: "L", category: "jersey", customizable: true, measures: { pit_to_pit: "23", length: "28" }, price: 145000, description: "Cream textured knit center panel with Portugal crest and arched Ronaldo 7 print. Crimson and forest-green floral tapestry sleeves and sides, ribbed polo collar and cuffs." },
@@ -87,9 +101,11 @@ export type CustomPieceInput = {
 	category?: string;
 	showOnRack?: boolean;
 	customizable?: boolean;
+	teamEligible?: boolean;
 	colorways?: ShoeColorwayInput[];
 	price: number;
 	sold?: boolean;
+	stockCount?: number;
 	hidden?: boolean;
 	description: string;
 	photoUrl: string;
@@ -98,9 +114,11 @@ export type CustomPieceInput = {
 
 export type PieceOverride = {
 	sold?: boolean;
+	stockCount?: number;
 	price?: number;
 	showOnRack?: boolean;
 	customizable?: boolean;
+	teamEligible?: boolean;
 	colorways?: ShoeColorwayInput[];
 	hidden?: boolean;
 	title?: string;
@@ -155,9 +173,11 @@ export function starterPiecesAsInputs(): CustomPieceInput[] {
 			category: piece.category ?? "jersey",
 			showOnRack: piece.showOnRack ?? (piece.tag !== "gear" && piece.category !== "footwear"),
 			customizable: piece.customizable ?? (piece.tag !== "gear" && piece.category !== "footwear"),
+			teamEligible: piece.teamEligible ?? ((piece.category ?? "jersey") === "jersey"),
 			colorways: piece.colorways,
 			price: piece.price,
 			sold: piece.sold === true,
+			stockCount: piece.sold === true ? 0 : (typeof piece.stockCount === "number" ? piece.stockCount : 10),
 			description: piece.description,
 			photoUrl: photos[0] ?? "",
 			photos,
@@ -184,12 +204,19 @@ function customInputToPiece(input: CustomPieceInput): Piece {
 		tag: category === "gear" ? "gear" : undefined,
 		showOnRack: input.showOnRack ?? (category !== "gear" && category !== "footwear"),
 		customizable: input.customizable ?? (category !== "gear" && category !== "footwear"),
+		teamEligible: input.teamEligible ?? (category === "jersey"),
 		colorways: Array.isArray(input.colorways) ? input.colorways : undefined,
 		measures: isPants
 			? { waist: input.waist || "32", inseam: input.inseam || "30" }
 			: { pit_to_pit: input.pitToPit || "23", length: input.length || "27" },
 		price: normalizedPrice,
-		sold: input.sold,
+		sold: input.sold === true || input.stockCount === 0,
+		stockCount:
+			typeof input.stockCount === "number" && Number.isFinite(input.stockCount)
+				? Math.max(0, Math.floor(input.stockCount))
+				: input.sold === true
+					? 0
+					: 10,
 		description: input.description,
 		photos,
 	};
@@ -227,9 +254,11 @@ export async function updatePieceOverride(slug: string, patch: PieceOverride): P
 				? {
 						...entry,
 						...(typeof patch.sold === "boolean" ? { sold: patch.sold } : {}),
+						...(typeof patch.stockCount === "number" ? { stockCount: Math.max(0, Math.floor(patch.stockCount)) } : {}),
 						...(typeof patch.price === "number" ? { price: patch.price } : {}),
 						...(typeof patch.showOnRack === "boolean" ? { showOnRack: patch.showOnRack } : {}),
 						...(typeof patch.customizable === "boolean" ? { customizable: patch.customizable } : {}),
+						...(typeof patch.teamEligible === "boolean" ? { teamEligible: patch.teamEligible } : {}),
 						...(Array.isArray(patch.colorways) ? { colorways: patch.colorways } : {}),
 						...(typeof patch.hidden === "boolean" ? { hidden: patch.hidden } : {}),
 						...(patch.title ? { title: patch.title } : {}),
@@ -397,13 +426,19 @@ export function listAllCatalogPieces(): Array<Piece & { isCustom: boolean }> {
 				entry.showOnRack ?? (entry.tag !== "gear" && entry.category !== "footwear");
 			const baseCustomizable =
 				entry.customizable ?? (entry.tag !== "gear" && entry.category !== "footwear");
-			if (!ov) return { ...entry, showOnRack: baseShowOnRack, customizable: baseCustomizable };
+			const baseTeamEligible =
+				entry.teamEligible ?? (entry.category === "jersey");
+			if (!ov) return { ...entry, showOnRack: baseShowOnRack, customizable: baseCustomizable, teamEligible: baseTeamEligible };
 			return {
 				...entry,
 				showOnRack: typeof ov.showOnRack === "boolean" ? ov.showOnRack : baseShowOnRack,
 				customizable: typeof ov.customizable === "boolean" ? ov.customizable : baseCustomizable,
+				teamEligible: typeof ov.teamEligible === "boolean" ? ov.teamEligible : baseTeamEligible,
 				...(Array.isArray(ov.colorways) ? { colorways: ov.colorways } : {}),
 				...(typeof ov.sold === "boolean" ? { sold: ov.sold } : {}),
+				...(typeof ov.stockCount === "number" && Number.isFinite(ov.stockCount)
+					? { stockCount: Math.max(0, Math.floor(ov.stockCount)) }
+					: {}),
 				...(typeof ov.price === "number" && Number.isFinite(ov.price) ? { price: ov.price } : {}),
 				...(ov.title ? { title: ov.title } : {}),
 				...(ov.category ? { category: ov.category } : {}),
@@ -421,13 +456,18 @@ export function listAllCatalogPieces(): Array<Piece & { isCustom: boolean }> {
 		if (Boolean(a.sold) !== Boolean(b.sold)) return a.sold ? 1 : -1;
 
 		const getPriorityRank = (cond?: string): number => {
-			if (!cond) return 20;
+			if (!cond) return 45;
 			const c = cond.toLowerCase();
-			if (c.includes("top priority") || c.includes("pin to top") || c.includes("prioritize")) return 1;
-			if (c.includes("high priority") || c.includes("featured")) return 5;
-			if (c.includes("brand new") || c.includes("fresh")) return 10;
-			if (c.includes("mint")) return 12;
-			return 20;
+			if (c.includes("top priority") || c.includes("pin to top") || c.includes("prioritize") || c.includes("👑")) return 1;
+			if (c.includes("high priority") || c.includes("featured") || c.includes("⭐")) return 5;
+			if (c.includes("brand new") || c.includes("fresh") || c.includes("✨")) return 10;
+			if (c.includes("mint") || c.includes("10/10") || c.includes("🏆")) return 15;
+			if (c.includes("near mint") || c.includes("9/10") || c.includes("💎")) return 20;
+			if (c.includes("excellent") || c.includes("8/10") || c.includes("🎖️")) return 25;
+			if (c.includes("good") || c.includes("7/10") || c.includes("⚡")) return 30;
+			if (c.includes("match worn") || c.includes("fair") || c.includes("6/10") || c.includes("⚽")) return 35;
+			if (c.includes("standard") || c.includes("archive") || c.includes("🏷️")) return 40;
+			return 45;
 		};
 
 		const rankA = getPriorityRank(a.condition);
@@ -468,6 +508,14 @@ function buildDevProducts(): DevProduct[] {
 				kind: piece.measures && "waist" in piece.measures ? "bottom" : "top",
 				rack: allowRack ? "1" : "0",
 				customizable: allowCustomizable ? "1" : "0",
+				team_eligible: (piece.teamEligible ?? (piece.category === "jersey")) ? "1" : "0",
+				stock_count: String(
+					piece.sold === true
+						? 0
+						: typeof piece.stockCount === "number"
+							? Math.max(0, Math.floor(piece.stockCount))
+							: 10,
+				),
 				...(piece.tag ? { tag: piece.tag } : {}),
 				...(piece.category ? { category: piece.category } : {}),
 				...(hasFrames ? { frames: "1" } : {}),
@@ -476,9 +524,21 @@ function buildDevProducts(): DevProduct[] {
 			photos,
 			options: [{ name: "size", values: [piece.size] }],
 			price: () => piece.price,
-			soldOut: () => piece.sold === true,
+			soldOut: () => piece.sold === true || piece.stockCount === 0,
 		};
 	});
+}
+
+export async function decrementPieceStockLocal(slug: string, qty: number): Promise<number | null> {
+	const safeQty = Math.max(1, Math.floor(qty || 1));
+	const all = listAllCatalogPieces();
+	const target = all.find((p) => p.slug === slug);
+	if (!target) return null;
+	const currentStock =
+		target.sold === true ? 0 : typeof target.stockCount === "number" ? target.stockCount : 10;
+	const nextStock = Math.max(0, currentStock - safeQty);
+	await updatePieceOverride(slug, { stockCount: nextStock, sold: nextStock === 0 });
+	return nextStock;
 }
 
 export const DEV_PRODUCTS: DevProduct[] = buildDevProducts();

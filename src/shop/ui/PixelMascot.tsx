@@ -339,6 +339,34 @@ const MASCOT_STYLES = `
 	50% { opacity: 1; }
 }
 
+/* Quick reply action chips */
+.vx-quick-replies {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 4px;
+	animation: vx-fade 0.24s ease;
+}
+.dc .vx-quick-chip,
+.vx-quick-chip {
+	padding: 5px 12px;
+	border-radius: 999px;
+	border: 1.5px solid var(--accent, #2236ff);
+	background: #ffffff !important;
+	color: var(--accent, #2236ff) !important;
+	font-size: 11.5px;
+	font-weight: 700;
+	cursor: pointer;
+	box-shadow: 0 1px 4px rgba(34, 54, 255, 0.08);
+	transition: all 0.16s ease;
+}
+.dc .vx-quick-chip:hover,
+.vx-quick-chip:hover {
+	background: var(--accent, #2236ff) !important;
+	color: #ffffff !important;
+	transform: translateY(-1px);
+}
+
 /* Horizontal Compact Cards */
 .vx-recs {
 	display: flex;
@@ -490,13 +518,15 @@ const MASCOT_STYLES = `
 
 .vx-foot {
 	display: flex;
-	gap: 8px;
+	align-items: center;
+	gap: 7px;
 	padding: 10px 12px;
 	border-top: 1px solid var(--line, #e2e8f0);
 	background: var(--paper, #ffffff);
 }
 .vx-input {
 	flex: 1;
+	min-width: 0;
 	height: 38px;
 	padding: 0 13px;
 	border: 1px solid var(--line, #cbd5e1);
@@ -510,30 +540,80 @@ const MASCOT_STYLES = `
 	border-color: var(--ink, #121212);
 	background: var(--paper, #ffffff);
 }
-.dc .vx-send,
-.vx-send {
+.dc .vx-mic,
+.vx-mic {
+	width: 38px;
 	height: 38px;
-	padding: 0 16px;
-	border: 0;
-	border-radius: 999px;
+	padding: 0;
+	flex: none;
+	border: 1px solid var(--line, #cbd5e1);
+	border-radius: 50%;
+	background: #2c2d31 !important;
+	color: #e5e7eb !important;
+	display: grid;
+	place-items: center;
+	cursor: pointer;
+	transition: background 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease;
+}
+.dc .vx-mic:hover,
+.vx-mic:hover {
 	background: #121212 !important;
 	color: #ffffff !important;
-	font-size: 12px;
-	font-weight: 700;
+	transform: scale(1.04);
+}
+.dc .vx-mic.is-listening,
+.vx-mic.is-listening {
+	background: #dc2626 !important;
+	border-color: #dc2626 !important;
+	color: #ffffff !important;
+	animation: vx-mic-pulse 1.15s ease-in-out infinite;
+}
+@keyframes vx-mic-pulse {
+	0%, 100% { box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45); }
+	50% { box-shadow: 0 0 0 7px rgba(220, 38, 38, 0); }
+}
+.dc .vx-send,
+.vx-send {
+	width: 38px;
+	height: 38px;
+	padding: 0;
+	flex: none;
+	border: 0;
+	border-radius: 50%;
+	background: #121212 !important;
+	color: #ffffff !important;
+	display: grid;
+	place-items: center;
 	cursor: pointer;
-	transition: background 0.16s ease;
+	transition: background 0.16s ease, transform 0.16s ease;
 }
 .dc .vx-send:hover:not(:disabled),
 .vx-send:hover:not(:disabled) {
 	background: var(--accent, #2236ff) !important;
 	color: #ffffff !important;
+	transform: scale(1.04);
 }
 .dc .vx-send:disabled,
 .vx-send:disabled {
-	background: #cbd5e1 !important;
-	color: #334155 !important;
+	background: #e2e8f0 !important;
+	color: #64748b !important;
 	opacity: 1;
 	cursor: default;
+}
+.vx-voice-bar {
+	padding: 5px 12px;
+	font-size: 11px;
+	font-weight: 600;
+	color: #dc2626;
+	background: #fef2f2;
+	border-top: 1px solid #fecaca;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 8px;
+}
+.vx-voice-bar.is-info {
+	color: #991b1b;
 }
 `;
 
@@ -816,6 +896,8 @@ export function PixelMascot() {
 	const [talkFrame, setTalkFrame] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [input, setInput] = useState("");
+	const [listening, setListening] = useState(false);
+	const [voiceError, setVoiceError] = useState<string | null>(null);
 	const [bookedIds, setBookedIds] = useState<Record<string, boolean>>({});
 	const [revealedRecIds, setRevealedRecIds] = useState<Record<string, boolean>>({});
 	const [messages, setMessages] = useState<ChatMessage[]>([
@@ -829,6 +911,7 @@ export function PixelMascot() {
 	const scrollRef = useRef<HTMLDivElement>(null);
 	const wrapRef = useRef<HTMLDivElement>(null);
 	const isFirstOpen = useRef(true);
+	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
 	const isVisible =
 		pathname === "/" ||
@@ -903,7 +986,103 @@ export function PixelMascot() {
 		}
 	}, [messages, open, busy]);
 
+	useEffect(() => {
+		return () => {
+			try {
+				recognitionRef.current?.stop();
+			} catch {}
+		};
+	}, []);
+
 	if (!isVisible) return null;
+
+	const toggleVoiceInput = () => {
+		setVoiceError(null);
+		if (listening) {
+			try {
+				recognitionRef.current?.stop();
+			} catch {}
+			setListening(false);
+			return;
+		}
+		if (typeof window === "undefined") return;
+		type SpeechEventLike = {
+			results: ArrayLike<{
+				isFinal?: boolean;
+				[index: number]: { transcript?: string } | undefined;
+			}>;
+		};
+		type SpeechRecognitionLike = {
+			lang: string;
+			continuous: boolean;
+			interimResults: boolean;
+			maxAlternatives: number;
+			onstart: (() => void) | null;
+			onresult: ((e: SpeechEventLike) => void) | null;
+			onerror: ((e: { error?: string }) => void) | null;
+			onend: (() => void) | null;
+			start: () => void;
+			stop: () => void;
+		};
+		const w = window as unknown as {
+			SpeechRecognition?: new () => SpeechRecognitionLike;
+			webkitSpeechRecognition?: new () => SpeechRecognitionLike;
+		};
+		const SpeechCtor = w.SpeechRecognition || w.webkitSpeechRecognition;
+		if (!SpeechCtor) {
+			setVoiceError("Voice input isn't supported in this browser. Try Chrome, Edge, or Safari.");
+			return;
+		}
+
+		try {
+			const recognition = new SpeechCtor();
+			recognition.lang = navigator.language?.startsWith("en") ? navigator.language : "en-UG";
+			recognition.continuous = false;
+			recognition.interimResults = true;
+			recognition.maxAlternatives = 1;
+
+			let finalTranscript = "";
+			recognition.onstart = () => {
+				setListening(true);
+				setExpression("curious");
+			};
+			recognition.onresult = (event) => {
+				let interim = "";
+				let finalText = "";
+				for (let i = 0; i < event.results.length; i += 1) {
+					const res = event.results[i];
+					const txt = res?.[0]?.transcript || "";
+					if (res?.isFinal) finalText += txt;
+					else interim += txt;
+				}
+				const combined = (finalText || interim).trim();
+				if (combined) setInput(combined);
+				if (finalText.trim()) finalTranscript = finalText.trim();
+			};
+			recognition.onerror = (event) => {
+				setListening(false);
+				if (event.error === "not-allowed" || event.error === "service-not-allowed") {
+					setVoiceError("Microphone access denied. Allow mic permission to speak to Vix.");
+				} else if (event.error === "no-speech") {
+					setVoiceError("Didn't catch that. Tap the mic and try again.");
+				} else if (event.error !== "aborted") {
+					setVoiceError("Voice input stopped unexpectedly. Please try again.");
+				}
+			};
+			recognition.onend = () => {
+				setListening(false);
+				recognitionRef.current = null;
+				if (finalTranscript) {
+					void sendQuery(finalTranscript);
+				}
+			};
+			recognitionRef.current = recognition;
+			recognition.start();
+		} catch {
+			setListening(false);
+			setVoiceError("Could not start microphone. Please type your message.");
+		}
+	};
 
 	const commitAgentAction = (action: AgentAction, goCheckout: boolean) => {
 		const spec = buildCartLineFromAgentAction(action);
@@ -971,6 +1150,7 @@ export function PixelMascot() {
 				reply?: string;
 				expression?: MascotExpression;
 				recommendations?: RecommendedItem[];
+				quickReplies?: string[];
 				agentActions?: AgentAction[];
 				error?: string;
 			};
@@ -993,6 +1173,7 @@ export function PixelMascot() {
 
 			const actions = Array.isArray(data.agentActions) ? data.agentActions : [];
 			const recs = Array.isArray(data.recommendations) ? data.recommendations : [];
+			const quickReplies = Array.isArray(data.quickReplies) ? data.quickReplies : [];
 			const botMsgId = `b-${Date.now().toString(36)}`;
 
 			setMessages((prev) => [
@@ -1002,6 +1183,7 @@ export function PixelMascot() {
 					role: "assistant",
 					text: data.reply || "",
 					recommendations: recs,
+					quickReplies,
 					agentActions: actions,
 				},
 			]);
@@ -1135,6 +1317,21 @@ export function PixelMascot() {
 									className={`vx-msg ${msg.role === "user" ? "is-user" : "is-bot"}${msg.error ? " is-error" : ""}`}
 								>
 									<div className="vx-text">{msg.text}</div>
+
+									{msg.quickReplies && msg.quickReplies.length > 0 ? (
+										<div className="vx-quick-replies" role="group" aria-label="Quick options">
+											{msg.quickReplies.map((qr) => (
+												<button
+													key={qr}
+													type="button"
+													className="vx-quick-chip"
+													onClick={() => void sendQuery(qr)}
+												>
+													{qr}
+												</button>
+											))}
+										</div>
+									) : null}
 
 									{msg.agentActions && msg.agentActions.length > 0 ? (
 										revealedRecIds[msg.id] || msg.id === "welcome" ? (
@@ -1336,27 +1533,74 @@ export function PixelMascot() {
 							) : null}
 						</div>
 
+						{listening || voiceError ? (
+							<div className={`vx-voice-bar${voiceError ? " is-info" : ""}`} role="status">
+								<span>{voiceError || "Listening... speak to Vix"}</span>
+								<button
+									type="button"
+									style={{
+										border: 0,
+										background: "transparent",
+										color: "inherit",
+										fontSize: 11,
+										fontWeight: 800,
+										cursor: "pointer",
+									}}
+									onClick={() => {
+										if (listening) toggleVoiceInput();
+										setVoiceError(null);
+									}}
+								>
+									{listening ? "Stop" : "✕"}
+								</button>
+							</div>
+						) : null}
+
 						<form
 							className="vx-foot"
 							onSubmit={(e) => {
 								e.preventDefault();
+								if (listening) {
+									try {
+										recognitionRef.current?.stop();
+									} catch {}
+									setListening(false);
+								}
 								void sendQuery(input);
 							}}
 						>
 							<input
 								type="text"
 								className="vx-input"
-								placeholder="Customize a kit or order boots..."
+								placeholder={listening ? "Listening..." : "Customize a kit or order boots..."}
 								value={input}
 								onChange={(e) => setInput(e.target.value)}
 								aria-label="Ask Vix to customize or order"
 							/>
 							<button
+								type="button"
+								className={`vx-mic${listening ? " is-listening" : ""}`}
+								aria-label={listening ? "Stop voice input" : "Speak to Vix with voice"}
+								aria-pressed={listening}
+								title={listening ? "Stop listening" : "Voice input"}
+								onClick={toggleVoiceInput}
+							>
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+									<path d="M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3Z" />
+									<path d="M19 10v2a7 7 0 0 1-14 0v-2" />
+									<line x1="12" x2="12" y1="19" y2="22" />
+								</svg>
+							</button>
+							<button
 								type="submit"
 								className="vx-send"
+								aria-label="Send message"
 								disabled={busy || !input.trim()}
 							>
-								Send
+								<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+									<path d="M12 19V5" />
+									<path d="m5 12 7-7 7 7" />
+								</svg>
 							</button>
 						</form>
 					</section>

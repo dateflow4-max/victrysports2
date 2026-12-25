@@ -269,7 +269,7 @@ export const Route = createRootRoute({
 	head: ({ loaderData }) => ({
 		meta: [
 			{ charSet: "utf-8" },
-			{ content: "width=device-width, initial-scale=1", name: "viewport" },
+			{ content: "width=device-width, initial-scale=1, viewport-fit=cover", name: "viewport" },
 			{ name: "theme-color", content: "#2236FF" },
 			{ name: "mobile-web-app-capable", content: "yes" },
 			{ name: "apple-mobile-web-app-capable", content: "yes" },

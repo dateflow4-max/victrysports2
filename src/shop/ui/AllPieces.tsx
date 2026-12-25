@@ -214,7 +214,7 @@ export function AllPieces(props: {
 		<>
 			<style>{GRID_STYLES}</style>
 			<div className="g-root">
-				<div className="g-head">
+				<div className="g-head vs-enter-head">
 					<div className="g-title-group">
 						<h1 className="g-title">{SHOP.products.title}</h1>
 						<div className="g-tabs" role="group" aria-label="Filter products">
@@ -248,11 +248,15 @@ export function AllPieces(props: {
 				) : nothingFound ? (
 					<p className="g-note">No matching products found.</p>
 				) : (
-					<ul className="g-grid">
+					<ul className="g-grid" key={tab}>
 						{shownPieces.map((piece, at) => {
 							const isGear = piece.tag === "gear";
 							return (
-								<li key={piece.id} style={{ position: "relative" }}>
+								<li
+									key={piece.id}
+									className="vs-enter-card"
+									style={{ position: "relative", "--enter-i": Math.min(at, 10) } as React.CSSProperties}
+								>
 									<WishlistButton
 										item={{
 											id: piece.id,
@@ -285,12 +289,42 @@ export function AllPieces(props: {
 											<span className="g-views">{piece.photoCount} photos</span>
 										) : null}
 									</Link>
+									{piece.available && !isGear && piece.category !== "footwear" && piece.customizable !== false ? (
+										<Link
+											to="/customize"
+											search={{ piece: piece.slug, mode: "team" }}
+											style={{
+												display: "inline-flex",
+												alignItems: "center",
+												justifyContent: "center",
+												width: "100%",
+												minHeight: 34,
+												marginTop: 8,
+												borderRadius: 999,
+												border: "1px solid var(--line, #d4d4d8)",
+												background: "var(--paper, #ffffff)",
+												color: "var(--ink, #111111)",
+												fontSize: 12,
+												fontWeight: 700,
+												textDecoration: "none",
+											}}
+										>
+											Order for a Team
+										</Link>
+									) : null}
 								</li>
 							);
 						})}
 
-						{shownShoes.map((shoe) => (
-							<li key={shoe.id} style={{ position: "relative" }}>
+						{shownShoes.map((shoe, sIdx) => (
+							<li
+								key={shoe.id}
+								className="vs-enter-card"
+								style={{
+									position: "relative",
+									"--enter-i": Math.min(shownPieces.length + sIdx, 12),
+								} as React.CSSProperties}
+							>
 								<WishlistButton
 									item={{
 										id: shoe.id,

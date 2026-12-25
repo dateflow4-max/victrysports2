@@ -3,6 +3,7 @@ import { STORE_CONFIG } from "../../custom/store.config";
 import { type CustomOrderRecord, subscribeAllCustomOrders } from "../../shop/custom-orders";
 import { AddPieceTab } from "./AddPieceTab";
 import { CategoriesTab } from "./CategoriesTab";
+import { CustomersTab } from "./CustomersTab";
 import { MoneyTab } from "./MoneyTab";
 import { OrdersTab, useAttention } from "./OrdersTab";
 import { SetupTab } from "./SetupTab";
@@ -10,6 +11,7 @@ import { SetupTab } from "./SetupTab";
 const ALL_TABS = [
 	{ id: "orders", label: "Orders" },
 	{ id: "add", label: "Add & Stock" },
+	{ id: "customers", label: "Customers" },
 	{ id: "categories", label: "Categories" },
 	{ id: "money", label: "Analytics" },
 	{ id: "setup", label: "Supplier" },
@@ -333,6 +335,7 @@ export function AdminHub() {
 				) : null}
 				{tab === "money" ? <MoneyTab liveOrders={liveOrders} /> : null}
 				{tab === "add" ? <AddPieceTab /> : null}
+				{tab === "customers" ? <CustomersTab /> : null}
 				{tab === "categories" ? <CategoriesTab /> : null}
 			</div>
 		</>

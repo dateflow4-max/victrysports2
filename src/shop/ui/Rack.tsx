@@ -14,7 +14,7 @@ import type { RackData } from "../rack.functions";
 import { BackLink } from "./Back";
 import { priceText, useAddToBag } from "./Cards";
 import { listAllShoes } from "../footwear-catalog";
-import { Reviews, Signup } from "./Home";
+import { Reviews, Signup, TeamJerseysBanner } from "./Home";
 import { type RackEngine, startRack } from "./rack-engine";
 import { WishlistButton } from "./WishlistButton";
 
@@ -823,14 +823,24 @@ export function RackView(props: {
 												{inBag ? "In your bag" : SHOP.addLabel}
 											</button>
 											{piece.customizable && piece.tag !== "gear" && piece.category !== "footwear" ? (
-												<Link
-													className="r-pill r-big"
-													style={{ background: "transparent", border: "1.5px solid var(--ink)", textAlign: "center" }}
-													to="/customize"
-													search={{ piece: piece.slug }}
-												>
-													Customize
-												</Link>
+												<>
+													<Link
+														className="r-pill r-big"
+														style={{ background: "transparent", border: "1.5px solid var(--ink)", textAlign: "center" }}
+														to="/customize"
+														search={{ piece: piece.slug }}
+													>
+														Customize
+													</Link>
+													<Link
+														className="r-pill r-big"
+														style={{ background: "rgba(34, 54, 255, 0.08)", border: "1.5px solid var(--accent)", color: "var(--accent)", textAlign: "center" }}
+														to="/customize"
+														search={{ piece: piece.slug, mode: "team" }}
+													>
+														Order for a Team (5–50)
+													</Link>
+												</>
 											) : null}
 										</>
 									)}
@@ -853,6 +863,7 @@ export function RackView(props: {
 			</div>
 			<div className="r-toast" ref={toastRef} role="status" />
 			{!viewOpen && !props.openSlug ? <HomeFootwearShowcase /> : null}
+			{!viewOpen && !props.openSlug ? <TeamJerseysBanner /> : null}
 			<Reviews />
 			<Signup />
 		</>

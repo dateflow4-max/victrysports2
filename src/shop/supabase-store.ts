@@ -21,10 +21,12 @@ export type SupabasePieceRow = {
 	inseam?: string;
 	price_ugx: number;
 	sold: boolean;
+	stock_count?: number;
 	description?: string;
 	photos: string[];
 	show_on_rack?: boolean;
 	customizable?: boolean;
+	team_eligible?: boolean;
 	colorways?: ShoeColorwayInput[];
 	hidden?: boolean;
 	sort?: number;
@@ -49,6 +51,10 @@ export function rowToCustomPiece(data: SupabasePieceRow): CustomPieceInput {
 			typeof data.customizable === "boolean"
 				? data.customizable
 				: cat !== "gear" && cat !== "footwear",
+		teamEligible:
+			typeof data.team_eligible === "boolean"
+				? data.team_eligible
+				: cat === "jersey",
 		...(Array.isArray(data.colorways) ? { colorways: data.colorways } : {}),
 		hidden: Boolean(data.hidden),
 		era: data.era ?? "Y2K",
@@ -59,7 +65,13 @@ export function rowToCustomPiece(data: SupabasePieceRow): CustomPieceInput {
 		waist: data.waist,
 		inseam: data.inseam,
 		price: typeof data.price_ugx === "number" ? data.price_ugx : 100000,
-		sold: Boolean(data.sold),
+		sold: Boolean(data.sold) || data.stock_count === 0,
+		stockCount:
+			typeof data.stock_count === "number" && Number.isFinite(data.stock_count)
+				? Math.max(0, Math.floor(data.stock_count))
+				: data.sold
+					? 0
+					: 10,
 		description: data.description ?? data.title,
 		photoUrl: photos[0] ?? "",
 		photos,
@@ -105,6 +117,13 @@ export async function upsertSupabasePiece(
 		.slice(0, 40);
 	const validCat = rawCat || "jersey";
 
+	const resolvedStock =
+		typeof piece.stockCount === "number" && Number.isFinite(piece.stockCount)
+			? Math.max(0, Math.floor(piece.stockCount))
+			: piece.sold
+				? 0
+				: 10;
+
 	const payload: Record<string, unknown> = {
 		slug,
 		title: piece.title.trim().slice(0, 140),
@@ -115,10 +134,11 @@ export async function upsertSupabasePiece(
 				: validCat !== "gear" && validCat !== "footwear",
 		hidden: Boolean(piece.hidden),
 		era: (piece.era || "Y2K").slice(0, 40),
-		condition: (piece.condition || "9/10").slice(0, 40),
+		condition: (piece.condition || "9/10").slice(0, 80),
 		size: (piece.size || "L").slice(0, 40),
 		price_ugx: Math.max(0, Math.round(Number(piece.price) || 0)),
-		sold: Boolean(piece.sold),
+		sold: Boolean(piece.sold) || resolvedStock === 0,
+		stock_count: resolvedStock,
 		description: (piece.description || piece.title).slice(0, 2000),
 		photos,
 		sort: sortIndex,
@@ -133,6 +153,10 @@ export async function upsertSupabasePiece(
 		typeof piece.customizable === "boolean"
 			? piece.customizable
 			: validCat !== "gear" && validCat !== "footwear";
+	payload.team_eligible =
+		typeof piece.teamEligible === "boolean"
+			? piece.teamEligible
+			: validCat === "jersey";
 	if (Array.isArray(piece.colorways) && piece.colorways.length > 0) {
 		payload.colorways = piece.colorways;
 	}
@@ -144,12 +168,16 @@ export async function upsertSupabasePiece(
 			error.code === "PGRST204" ||
 			error.code === "42703" ||
 			msg.includes("customizable") ||
+			msg.includes("team_eligible") ||
 			msg.includes("colorways") ||
+			msg.includes("stock_count") ||
 			msg.includes("schema cache")
 		) {
 			const fallbackPayload = { ...payload };
 			delete fallbackPayload.customizable;
+			delete fallbackPayload.team_eligible;
 			delete fallbackPayload.colorways;
+			delete fallbackPayload.stock_count;
 			const { error: fallbackError } = await supabase
 				.from("pieces")
 				.upsert(fallbackPayload, { onConflict: "slug" });
@@ -172,6 +200,60 @@ export async function toggleSupabasePieceSold(
 	if (error) throw error;
 }
 
+export async function updateSupabasePieceStock(
+	slug: string,
+	stockCount: number,
+	sold?: boolean,
+): Promise<void> {
+	if (!isSupabaseConfigured) return;
+	const safeStock = Math.max(0, Math.floor(stockCount));
+	const nextSold = typeof sold === "boolean" ? sold : safeStock === 0;
+	const { error } = await supabase
+		.from("pieces")
+		.update({
+			stock_count: safeStock,
+			sold: nextSold,
+			updated_at: new Date().toISOString(),
+		})
+		.eq("slug", slug);
+	if (error) {
+		const msg = `${error.code ?? ""} ${error.message ?? ""}`.toLowerCase();
+		if (error.code === "PGRST204" || error.code === "42703" || msg.includes("stock_count")) {
+			// Fallback: persist sold flag even before stock_count column is added in Supabase SQL
+			await toggleSupabasePieceSold(slug, nextSold);
+			return;
+		}
+		throw error;
+	}
+}
+
+export async function decrementSupabaseStockForOrder(order: CustomOrderRecord): Promise<void> {
+	if (!isSupabaseConfigured || !Array.isArray(order.items)) return;
+	for (const item of order.items) {
+		const slug = (item.slug || "").trim() || item.planId.replace(/^dev-/, "").replace(/-\d+$/, "");
+		if (!slug || slug.startsWith("footwear-")) continue;
+		const qty = Math.max(1, Math.floor(item.quantity || 1));
+		try {
+			const { data, error } = await supabase
+				.from("pieces")
+				.select("slug, stock_count, sold")
+				.eq("slug", slug)
+				.single();
+			if (error || !data) continue;
+			const current =
+				typeof data.stock_count === "number" && Number.isFinite(data.stock_count)
+					? data.stock_count
+					: data.sold
+						? 0
+						: 10;
+			const nextStock = Math.max(0, current - qty);
+			await updateSupabasePieceStock(slug, nextStock, nextStock === 0);
+		} catch {
+			// Skip silently if piece isn't in Supabase yet or column missing
+		}
+	}
+}
+
 export async function toggleSupabasePieceRack(
 	slug: string,
 	showOnRack: boolean,
@@ -182,6 +264,30 @@ export async function toggleSupabasePieceRack(
 		.update({ show_on_rack: showOnRack, updated_at: new Date().toISOString() })
 		.eq("slug", slug);
 	if (error) throw error;
+}
+
+export async function toggleSupabasePieceTeamEligible(
+	slug: string,
+	teamEligible: boolean,
+): Promise<void> {
+	if (!isSupabaseConfigured) return;
+	const { error } = await supabase
+		.from("pieces")
+		.update({ team_eligible: teamEligible, updated_at: new Date().toISOString() })
+		.eq("slug", slug);
+	if (error) {
+		const msg = `${error.code ?? ""} ${error.message ?? ""}`.toLowerCase();
+		if (
+			error.code === "PGRST204" ||
+			error.code === "42703" ||
+			msg.includes("team_eligible") ||
+			msg.includes("schema cache")
+		) {
+			// Column not added in Supabase SQL yet; local override still applies cleanly
+			return;
+		}
+		throw error;
+	}
 }
 
 export async function deleteSupabasePiece(slug: string): Promise<void> {
@@ -551,3 +657,341 @@ export async function fetchSupabaseAnalytics(days = 14): Promise<DailyAnalyticsR
 		return [];
 	}
 }
+
+export type VisitorLogEntry = {
+	ts: number;
+	device: "Mobile" | "Tablet" | "Desktop";
+	browser: string;
+	os: string;
+	location: string;
+	path: string;
+};
+
+const VISITOR_LOG_KEY = "victory_visitor_log";
+const USER_LOCATION_CACHE_KEY = "victory_user_location";
+const MAX_VISITOR_LOG = 200;
+
+function detectDeviceInfo(): { device: VisitorLogEntry["device"]; browser: string; os: string } {
+	if (typeof navigator === "undefined") {
+		return { device: "Desktop", browser: "Unknown", os: "Unknown" };
+	}
+	const ua = navigator.userAgent || "";
+	const isTablet = /ipad|tablet|(android(?!.*mobile))/i.test(ua);
+	const isMobile = /mobi|iphone|ipod|android|blackberry|iemobile|opera mini/i.test(ua);
+	const device: VisitorLogEntry["device"] = isTablet ? "Tablet" : isMobile ? "Mobile" : "Desktop";
+
+	let os = "Other";
+	if (/iphone|ipad|ipod/i.test(ua)) os = "iOS";
+	else if (/android/i.test(ua)) os = "Android";
+	else if (/windows/i.test(ua)) os = "Windows";
+	else if (/mac os x|macintosh/i.test(ua)) os = "macOS";
+	else if (/linux/i.test(ua)) os = "Linux";
+
+	let browser = "Browser";
+	if (/edg/i.test(ua)) browser = "Edge";
+	else if (/opr|opera/i.test(ua)) browser = "Opera";
+	else if (/samsungbrowser/i.test(ua)) browser = "Samsung Internet";
+	else if (/chrome|crios/i.test(ua)) browser = "Chrome";
+	else if (/firefox|fxios/i.test(ua)) browser = "Firefox";
+	else if (/safari/i.test(ua)) browser = "Safari";
+
+	return { device, browser, os };
+}
+
+function detectVisitorLocation(): string {
+	if (typeof window !== "undefined") {
+		try {
+			const cached = window.localStorage.getItem(USER_LOCATION_CACHE_KEY);
+			if (cached && cached.trim()) return cached.trim().slice(0, 80);
+		} catch {}
+	}
+	try {
+		const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+		if (tz && tz.includes("/")) {
+			const city = tz.split("/").slice(-1)[0]?.replace(/_/g, " ") || tz;
+			return `${city} (${tz})`;
+		}
+		if (tz) return tz;
+	} catch {}
+	return "Unknown region";
+}
+
+export function cacheExplicitVisitorLocation(label: string): void {
+	if (typeof window === "undefined" || !label.trim()) return;
+	try {
+		window.localStorage.setItem(USER_LOCATION_CACHE_KEY, label.trim().slice(0, 80));
+	} catch {}
+}
+
+export function readVisitorLog(): VisitorLogEntry[] {
+	if (typeof window === "undefined") return [];
+	try {
+		const raw = window.localStorage.getItem(VISITOR_LOG_KEY);
+		const parsed = raw ? JSON.parse(raw) : [];
+		return Array.isArray(parsed) ? (parsed as VisitorLogEntry[]) : [];
+	} catch {
+		return [];
+	}
+}
+
+export function logVisitorEvent(path = "/"): void {
+	if (typeof window === "undefined") return;
+	if (path.startsWith("/admin")) return;
+
+	// Count store view once per session in Supabase analytics
+	void trackStoreMetric("views");
+
+	try {
+		const sessionKey = `victory_visit_logged_${path}`;
+		if (window.sessionStorage.getItem(sessionKey) === "1") return;
+		window.sessionStorage.setItem(sessionKey, "1");
+
+		const { device, browser, os } = detectDeviceInfo();
+		const location = detectVisitorLocation();
+		const entry: VisitorLogEntry = {
+			ts: Date.now(),
+			device,
+			browser,
+			os,
+			location,
+			path: path.slice(0, 80) || "/",
+		};
+		const existing = readVisitorLog();
+		const next = [entry, ...existing].slice(0, MAX_VISITOR_LOG);
+		window.localStorage.setItem(VISITOR_LOG_KEY, JSON.stringify(next));
+	} catch {
+		// ignore storage errors
+	}
+}
+
+export type CustomerProfileRecord = {
+	id: string;
+	name: string;
+	email: string;
+	phone: string;
+	promoCode: string;
+	wishlist: Array<{
+		id: string;
+		slug: string;
+		title: string;
+		price: number;
+		priceFormatted: string;
+		size: string;
+		image: string;
+		category?: string;
+	}>;
+	authUserId?: string | null;
+	createdAt: string;
+	updatedAt: string;
+};
+
+const LOCAL_CUSTOMERS_KEY = "victory_local_customers";
+
+function readLocalCustomers(): CustomerProfileRecord[] {
+	if (typeof window === "undefined") return [];
+	try {
+		const raw = window.localStorage.getItem(LOCAL_CUSTOMERS_KEY);
+		const parsed = raw ? JSON.parse(raw) : [];
+		return Array.isArray(parsed) ? (parsed as CustomerProfileRecord[]) : [];
+	} catch {
+		return [];
+	}
+}
+
+function saveLocalCustomer(profile: CustomerProfileRecord): void {
+	if (typeof window === "undefined") return;
+	try {
+		const existing = readLocalCustomers().filter(
+			(c) => c.email.toLowerCase() !== profile.email.toLowerCase(),
+		);
+		window.localStorage.setItem(LOCAL_CUSTOMERS_KEY, JSON.stringify([profile, ...existing].slice(0, 200)));
+	} catch {}
+}
+
+export async function upsertSupabaseCustomer(input: {
+	name: string;
+	email: string;
+	phone: string;
+	promoCode?: string;
+	authUserId?: string | null;
+	wishlist?: CustomerProfileRecord["wishlist"];
+}): Promise<{ ok: true; customer: CustomerProfileRecord; savedRemote: boolean } | { ok: false; error: string }> {
+	const cleanEmail = input.email.trim().toLowerCase();
+	const cleanName = input.name.trim();
+	const cleanPhone = input.phone.trim();
+	const now = new Date().toISOString();
+
+	const record: CustomerProfileRecord = {
+		id: input.authUserId || `cust_${cleanEmail.replace(/[^a-z0-9]/g, "_").slice(0, 48)}`,
+		name: cleanName,
+		email: cleanEmail,
+		phone: cleanPhone,
+		promoCode: input.promoCode || "WELCOME10",
+		wishlist: Array.isArray(input.wishlist) ? input.wishlist : [],
+		authUserId: input.authUserId ?? null,
+		createdAt: now,
+		updatedAt: now,
+	};
+
+	saveLocalCustomer(record);
+
+	if (!isSupabaseConfigured) {
+		return { ok: true, customer: record, savedRemote: false };
+	}
+
+	try {
+		const payload: Record<string, unknown> = {
+			email: cleanEmail,
+			name: cleanName.slice(0, 120),
+			phone: cleanPhone.slice(0, 40),
+			promo_code: record.promoCode.slice(0, 40),
+			wishlist: record.wishlist,
+			updated_at: now,
+		};
+		if (input.authUserId) payload.auth_user_id = input.authUserId;
+
+		const { data, error } = await supabase
+			.from("customers")
+			.upsert(payload, { onConflict: "email" })
+			.select("*")
+			.single();
+
+		if (error) {
+			const msg = `${error.code ?? ""} ${error.message ?? ""}`.toLowerCase();
+			if (
+				error.code === "42P01" ||
+				error.code === "PGRST205" ||
+				msg.includes("does not exist") ||
+				msg.includes("schema cache")
+			) {
+				// Table not created in Supabase SQL yet — local profile still saved
+				return { ok: true, customer: record, savedRemote: false };
+			}
+			return { ok: false, error: error.message || "Could not save your profile right now." };
+		}
+
+		const saved: CustomerProfileRecord = {
+			id: String(data?.id ?? record.id),
+			name: String(data?.name ?? record.name),
+			email: String(data?.email ?? record.email),
+			phone: String(data?.phone ?? record.phone),
+			promoCode: String(data?.promo_code ?? record.promoCode),
+			wishlist: Array.isArray(data?.wishlist) ? data.wishlist : record.wishlist,
+			authUserId: typeof data?.auth_user_id === "string" ? data.auth_user_id : record.authUserId,
+			createdAt: String(data?.created_at ?? now),
+			updatedAt: String(data?.updated_at ?? now),
+		};
+		saveLocalCustomer(saved);
+		return { ok: true, customer: saved, savedRemote: true };
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : "Network error while saving your profile.",
+		};
+	}
+}
+
+export async function fetchSupabaseCustomerByEmail(
+	email: string,
+): Promise<CustomerProfileRecord | null> {
+	const cleanEmail = email.trim().toLowerCase();
+	if (!cleanEmail) return null;
+	if (isSupabaseConfigured) {
+		try {
+			const { data, error } = await supabase
+				.from("customers")
+				.select("*")
+				.eq("email", cleanEmail)
+				.maybeSingle();
+			if (!error && data) {
+				return {
+					id: String(data.id ?? cleanEmail),
+					name: String(data.name ?? ""),
+					email: String(data.email ?? cleanEmail),
+					phone: String(data.phone ?? ""),
+					promoCode: String(data.promo_code ?? "WELCOME10"),
+					wishlist: Array.isArray(data.wishlist) ? data.wishlist : [],
+					authUserId: typeof data.auth_user_id === "string" ? data.auth_user_id : null,
+					createdAt: String(data.created_at ?? new Date().toISOString()),
+					updatedAt: String(data.updated_at ?? new Date().toISOString()),
+				};
+			}
+		} catch {}
+	}
+	return readLocalCustomers().find((c) => c.email.toLowerCase() === cleanEmail) ?? null;
+}
+
+export async function fetchSupabaseCustomers(): Promise<{
+	customers: CustomerProfileRecord[];
+	source: "supabase" | "local";
+	error?: string;
+}> {
+	const local = readLocalCustomers();
+	if (!isSupabaseConfigured) {
+		return { customers: local, source: "local" };
+	}
+	try {
+		const { data, error } = await supabase
+			.from("customers")
+			.select("*")
+			.order("created_at", { ascending: false })
+			.limit(200);
+		if (error) {
+			const msg = `${error.code ?? ""} ${error.message ?? ""}`.toLowerCase();
+			if (error.code === "42P01" || error.code === "PGRST205" || msg.includes("does not exist")) {
+				return {
+					customers: local,
+					source: "local",
+					error: "Run the SQL setup script in Supabase to sync signed-up customers across devices.",
+				};
+			}
+			return { customers: local, source: "local", error: error.message };
+		}
+		const mapped: CustomerProfileRecord[] = (data || []).map((row) => ({
+			id: String(row.id ?? row.email),
+			name: String(row.name ?? ""),
+			email: String(row.email ?? ""),
+			phone: String(row.phone ?? ""),
+			promoCode: String(row.promo_code ?? "WELCOME10"),
+			wishlist: Array.isArray(row.wishlist) ? row.wishlist : [],
+			authUserId: typeof row.auth_user_id === "string" ? row.auth_user_id : null,
+			createdAt: String(row.created_at ?? new Date().toISOString()),
+			updatedAt: String(row.updated_at ?? new Date().toISOString()),
+		}));
+		// Merge any unsynced local customers without duplicating by email
+		const seen = new Set(mapped.map((c) => c.email.toLowerCase()));
+		for (const lc of local) {
+			if (!seen.has(lc.email.toLowerCase())) mapped.push(lc);
+		}
+		return { customers: mapped, source: "supabase" };
+	} catch (err) {
+		return {
+			customers: local,
+			source: "local",
+			error: err instanceof Error ? err.message : "Could not fetch customers.",
+		};
+	}
+}
+
+export async function syncSupabaseCustomerWishlist(
+	email: string,
+	wishlist: CustomerProfileRecord["wishlist"],
+): Promise<void> {
+	const cleanEmail = email.trim().toLowerCase();
+	if (!cleanEmail) return;
+	const existing = readLocalCustomers().find((c) => c.email.toLowerCase() === cleanEmail);
+	if (existing) {
+		saveLocalCustomer({ ...existing, wishlist, updatedAt: new Date().toISOString() });
+	}
+	if (!isSupabaseConfigured) return;
+	try {
+		await supabase
+			.from("customers")
+			.update({ wishlist, updated_at: new Date().toISOString() })
+			.eq("email", cleanEmail);
+	} catch {
+		// ignore if table not ready yet
+	}
+}
+
+

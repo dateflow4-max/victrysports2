@@ -14,7 +14,11 @@ import { Route as AdminRouteImport } from './routes/admin'
 import { Route as CustomizeRouteImport } from './routes/customize'
 import { Route as FootwearRouteImport } from './routes/footwear'
 import { Route as GalleryRouteImport } from './routes/gallery'
+import { Route as LlmsDottxtRouteImport } from './routes/llms[.]txt'
 import { Route as OrderCompleteRouteImport } from './routes/order-complete'
+import { Route as ProductsSchemaDotjsonRouteImport } from './routes/products-schema[.]json'
+import { Route as RobotsDottxtRouteImport } from './routes/robots[.]txt'
+import { Route as SitemapDotxmlRouteImport } from './routes/sitemap[.]xml'
 import { Route as TrackRouteImport } from './routes/track'
 import { Route as WishlistRouteImport } from './routes/wishlist'
 import { Route as AdminIndexRouteImport } from './routes/admin.index'
@@ -37,6 +41,7 @@ import { Route as ApiAdminHubRouteImport } from './routes/api.admin.hub'
 import { Route as ApiAdminImportRouteImport } from './routes/api.admin.import'
 import { Route as ApiAdminOrdersRouteImport } from './routes/api.admin.orders'
 import { Route as ApiAdminRefundRouteImport } from './routes/api.admin.refund'
+import { Route as ApiAdminSuggestProductRouteImport } from './routes/api.admin.suggest-product'
 import { Route as ApiAuthCallbackRouteImport } from './routes/api.auth.callback'
 import { Route as ApiAuthLoginRouteImport } from './routes/api.auth.login'
 import { Route as ApiAuthLogoutRouteImport } from './routes/api.auth.logout'
@@ -68,9 +73,29 @@ const GalleryRoute = GalleryRouteImport.update({
   path: '/gallery',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LlmsDottxtRoute = LlmsDottxtRouteImport.update({
+  id: '/llms.txt',
+  path: '/llms.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const OrderCompleteRoute = OrderCompleteRouteImport.update({
   id: '/order-complete',
   path: '/order-complete',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ProductsSchemaDotjsonRoute = ProductsSchemaDotjsonRouteImport.update({
+  id: '/products-schema.json',
+  path: '/products-schema.json',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RobotsDottxtRoute = RobotsDottxtRouteImport.update({
+  id: '/robots.txt',
+  path: '/robots.txt',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const SitemapDotxmlRoute = SitemapDotxmlRouteImport.update({
+  id: '/sitemap.xml',
+  path: '/sitemap.xml',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TrackRoute = TrackRouteImport.update({
@@ -183,6 +208,11 @@ const ApiAdminRefundRoute = ApiAdminRefundRouteImport.update({
   path: '/api/admin/refund',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ApiAdminSuggestProductRoute = ApiAdminSuggestProductRouteImport.update({
+  id: '/api/admin/suggest-product',
+  path: '/api/admin/suggest-product',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiAuthCallbackRoute = ApiAuthCallbackRouteImport.update({
   id: '/api/auth/callback',
   path: '/api/auth/callback',
@@ -215,7 +245,11 @@ export interface FileRoutesByFullPath {
   '/customize': typeof CustomizeRoute
   '/footwear': typeof FootwearRoute
   '/gallery': typeof GalleryRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/order-complete': typeof OrderCompleteRoute
+  '/products-schema.json': typeof ProductsSchemaDotjsonRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/track': typeof TrackRoute
   '/wishlist': typeof WishlistRoute
   '/admin/connect': typeof AdminConnectRoute
@@ -238,6 +272,7 @@ export interface FileRoutesByFullPath {
   '/api/admin/import': typeof ApiAdminImportRoute
   '/api/admin/orders': typeof ApiAdminOrdersRoute
   '/api/admin/refund': typeof ApiAdminRefundRoute
+  '/api/admin/suggest-product': typeof ApiAdminSuggestProductRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -249,7 +284,11 @@ export interface FileRoutesByTo {
   '/customize': typeof CustomizeRoute
   '/footwear': typeof FootwearRoute
   '/gallery': typeof GalleryRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/order-complete': typeof OrderCompleteRoute
+  '/products-schema.json': typeof ProductsSchemaDotjsonRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/track': typeof TrackRoute
   '/wishlist': typeof WishlistRoute
   '/admin/connect': typeof AdminConnectRoute
@@ -272,6 +311,7 @@ export interface FileRoutesByTo {
   '/api/admin/import': typeof ApiAdminImportRoute
   '/api/admin/orders': typeof ApiAdminOrdersRoute
   '/api/admin/refund': typeof ApiAdminRefundRoute
+  '/api/admin/suggest-product': typeof ApiAdminSuggestProductRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -285,7 +325,11 @@ export interface FileRoutesById {
   '/customize': typeof CustomizeRoute
   '/footwear': typeof FootwearRoute
   '/gallery': typeof GalleryRoute
+  '/llms.txt': typeof LlmsDottxtRoute
   '/order-complete': typeof OrderCompleteRoute
+  '/products-schema.json': typeof ProductsSchemaDotjsonRoute
+  '/robots.txt': typeof RobotsDottxtRoute
+  '/sitemap.xml': typeof SitemapDotxmlRoute
   '/track': typeof TrackRoute
   '/wishlist': typeof WishlistRoute
   '/admin/connect': typeof AdminConnectRoute
@@ -308,6 +352,7 @@ export interface FileRoutesById {
   '/api/admin/import': typeof ApiAdminImportRoute
   '/api/admin/orders': typeof ApiAdminOrdersRoute
   '/api/admin/refund': typeof ApiAdminRefundRoute
+  '/api/admin/suggest-product': typeof ApiAdminSuggestProductRoute
   '/api/auth/callback': typeof ApiAuthCallbackRoute
   '/api/auth/login': typeof ApiAuthLoginRoute
   '/api/auth/logout': typeof ApiAuthLogoutRoute
@@ -322,7 +367,11 @@ export interface FileRouteTypes {
     | '/customize'
     | '/footwear'
     | '/gallery'
+    | '/llms.txt'
     | '/order-complete'
+    | '/products-schema.json'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/track'
     | '/wishlist'
     | '/admin/connect'
@@ -345,6 +394,7 @@ export interface FileRouteTypes {
     | '/api/admin/import'
     | '/api/admin/orders'
     | '/api/admin/refund'
+    | '/api/admin/suggest-product'
     | '/api/auth/callback'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -356,7 +406,11 @@ export interface FileRouteTypes {
     | '/customize'
     | '/footwear'
     | '/gallery'
+    | '/llms.txt'
     | '/order-complete'
+    | '/products-schema.json'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/track'
     | '/wishlist'
     | '/admin/connect'
@@ -379,6 +433,7 @@ export interface FileRouteTypes {
     | '/api/admin/import'
     | '/api/admin/orders'
     | '/api/admin/refund'
+    | '/api/admin/suggest-product'
     | '/api/auth/callback'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -391,7 +446,11 @@ export interface FileRouteTypes {
     | '/customize'
     | '/footwear'
     | '/gallery'
+    | '/llms.txt'
     | '/order-complete'
+    | '/products-schema.json'
+    | '/robots.txt'
+    | '/sitemap.xml'
     | '/track'
     | '/wishlist'
     | '/admin/connect'
@@ -414,6 +473,7 @@ export interface FileRouteTypes {
     | '/api/admin/import'
     | '/api/admin/orders'
     | '/api/admin/refund'
+    | '/api/admin/suggest-product'
     | '/api/auth/callback'
     | '/api/auth/login'
     | '/api/auth/logout'
@@ -427,7 +487,11 @@ export interface RootRouteChildren {
   CustomizeRoute: typeof CustomizeRoute
   FootwearRoute: typeof FootwearRoute
   GalleryRoute: typeof GalleryRoute
+  LlmsDottxtRoute: typeof LlmsDottxtRoute
   OrderCompleteRoute: typeof OrderCompleteRoute
+  ProductsSchemaDotjsonRoute: typeof ProductsSchemaDotjsonRoute
+  RobotsDottxtRoute: typeof RobotsDottxtRoute
+  SitemapDotxmlRoute: typeof SitemapDotxmlRoute
   TrackRoute: typeof TrackRoute
   WishlistRoute: typeof WishlistRoute
   ApiAssistantRoute: typeof ApiAssistantRoute
@@ -447,6 +511,7 @@ export interface RootRouteChildren {
   ApiAdminImportRoute: typeof ApiAdminImportRoute
   ApiAdminOrdersRoute: typeof ApiAdminOrdersRoute
   ApiAdminRefundRoute: typeof ApiAdminRefundRoute
+  ApiAdminSuggestProductRoute: typeof ApiAdminSuggestProductRoute
   ApiAuthCallbackRoute: typeof ApiAuthCallbackRoute
   ApiAuthLoginRoute: typeof ApiAuthLoginRoute
   ApiAuthLogoutRoute: typeof ApiAuthLogoutRoute
@@ -491,11 +556,39 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof GalleryRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/llms.txt': {
+      id: '/llms.txt'
+      path: '/llms.txt'
+      fullPath: '/llms.txt'
+      preLoaderRoute: typeof LlmsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/order-complete': {
       id: '/order-complete'
       path: '/order-complete'
       fullPath: '/order-complete'
       preLoaderRoute: typeof OrderCompleteRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/products-schema.json': {
+      id: '/products-schema.json'
+      path: '/products-schema.json'
+      fullPath: '/products-schema.json'
+      preLoaderRoute: typeof ProductsSchemaDotjsonRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/robots.txt': {
+      id: '/robots.txt'
+      path: '/robots.txt'
+      fullPath: '/robots.txt'
+      preLoaderRoute: typeof RobotsDottxtRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/sitemap.xml': {
+      id: '/sitemap.xml'
+      path: '/sitemap.xml'
+      fullPath: '/sitemap.xml'
+      preLoaderRoute: typeof SitemapDotxmlRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/track': {
@@ -652,6 +745,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiAdminRefundRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/admin/suggest-product': {
+      id: '/api/admin/suggest-product'
+      path: '/api/admin/suggest-product'
+      fullPath: '/api/admin/suggest-product'
+      preLoaderRoute: typeof ApiAdminSuggestProductRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/auth/callback': {
       id: '/api/auth/callback'
       path: '/api/auth/callback'
@@ -710,7 +810,11 @@ const rootRouteChildren: RootRouteChildren = {
   CustomizeRoute: CustomizeRoute,
   FootwearRoute: FootwearRoute,
   GalleryRoute: GalleryRoute,
+  LlmsDottxtRoute: LlmsDottxtRoute,
   OrderCompleteRoute: OrderCompleteRoute,
+  ProductsSchemaDotjsonRoute: ProductsSchemaDotjsonRoute,
+  RobotsDottxtRoute: RobotsDottxtRoute,
+  SitemapDotxmlRoute: SitemapDotxmlRoute,
   TrackRoute: TrackRoute,
   WishlistRoute: WishlistRoute,
   ApiAssistantRoute: ApiAssistantRoute,
@@ -730,6 +834,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiAdminImportRoute: ApiAdminImportRoute,
   ApiAdminOrdersRoute: ApiAdminOrdersRoute,
   ApiAdminRefundRoute: ApiAdminRefundRoute,
+  ApiAdminSuggestProductRoute: ApiAdminSuggestProductRoute,
   ApiAuthCallbackRoute: ApiAuthCallbackRoute,
   ApiAuthLoginRoute: ApiAuthLoginRoute,
   ApiAuthLogoutRoute: ApiAuthLogoutRoute,

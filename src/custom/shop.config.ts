@@ -13,6 +13,7 @@ export type Review = { quote: string; who: string; fit: string };
 // The header and footer's links, to the store's own pages.
 export type NavLink =
 	| { label: string; to: "/" | "/footwear" | "/gallery" | "/pages/about-us" | "/pages/contact" }
+	| { label: string; to: "/customize"; search?: { mode?: "team" | "single" } }
 	| { label: string; to: "/collections/$label"; params: { label: string } };
 
 export const SHOP = {
@@ -31,6 +32,7 @@ export const SHOP = {
 	// The header's links (the logo goes home). Keep single-line links.
 	nav: [
 		{ label: "Products", to: "/collections/$label", params: { label: "all" } },
+		{ label: "Team Jerseys", to: "/customize", search: { mode: "team" } },
 		{ label: "Footwear", to: "/footwear" },
 		{ label: "Gallery", to: "/gallery" },
 		{ label: "About", to: "/pages/about-us" },

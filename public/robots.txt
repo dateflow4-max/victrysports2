@@ -1,4 +1,31 @@
 User-agent: *
 Allow: /
 
+# Explicitly welcome AI Search & Answer Engines
+User-agent: GPTBot
+Allow: /
+
+User-agent: OAI-SearchBot
+Allow: /
+
+User-agent: ChatGPT-User
+Allow: /
+
+User-agent: PerplexityBot
+Allow: /
+
+User-agent: ClaudeBot
+Allow: /
+
+User-agent: Google-Extended
+Allow: /
+
+User-agent: Grok
+Allow: /
+
+User-agent: xAI
+Allow: /
+
 Sitemap: https://victorysports.netlify.app/sitemap.xml
+LLMs-Txt: https://victorysports.netlify.app/llms.txt
+

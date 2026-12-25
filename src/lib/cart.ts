@@ -112,6 +112,9 @@ export const useCartStore = create<CartState>()(
 					const added = lineQuantity(line.quantity);
 					if (added < 1) return state;
 					void trackStoreMetric("bagAdds");
+					if (typeof window !== "undefined") {
+						window.dispatchEvent(new Event("victory:cart-added"));
+					}
 					const existing = state.lines.find(
 						(entry) => entry.planId === line.planId,
 					);

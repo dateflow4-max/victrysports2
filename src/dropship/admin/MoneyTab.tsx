@@ -2,7 +2,12 @@ import { useCallback, useEffect, useState } from "react";
 import { STORE_CONFIG } from "../../custom/store.config";
 import { type CustomOrderRecord, fetchAllCustomOrders } from "../../shop/custom-orders";
 import { listAllCatalogPieces } from "../../shop/dev-catalog";
-import { type DailyAnalyticsRow, fetchSupabaseAnalytics } from "../../shop/supabase-store";
+import {
+	type DailyAnalyticsRow,
+	fetchSupabaseAnalytics,
+	readVisitorLog,
+	type VisitorLogEntry,
+} from "../../shop/supabase-store";
 import { storeSendsOrders } from "../order-sender";
 import { hubCall } from "./hub-client";
 import { MYCJ, PAY_IN_MYCJ } from "./hub-shared";
@@ -42,6 +47,7 @@ function last7DateKeys(): string[] {
 function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 	const [fetchedOrders, setFetchedOrders] = useState<CustomOrderRecord[]>([]);
 	const [daily, setDaily] = useState<DailyAnalyticsRow[]>([]);
+	const [visitors, setVisitors] = useState<VisitorLogEntry[]>([]);
 	const [loading, setLoading] = useState(true);
 	const [error, setError] = useState<string | null>(null);
 
@@ -57,6 +63,7 @@ function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 			]);
 			setFetchedOrders(ordersList);
 			setDaily(stats);
+			setVisitors(readVisitorLog());
 		} catch (err) {
 			setError(err instanceof Error ? err.message : "Could not load Supabase analytics.");
 		} finally {
@@ -70,8 +77,33 @@ function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 
 	const orders = props.liveOrders && props.liveOrders.length > 0 ? props.liveOrders : fetchedOrders;
 	const catalog = listAllCatalogPieces();
-	const availableCount = catalog.filter((p) => !p.sold).length;
-	const soldCount = catalog.filter((p) => p.sold).length;
+	const stockQtyOf = (p: (typeof catalog)[number]) =>
+		p.sold === true ? 0 : typeof p.stockCount === "number" ? Math.max(0, p.stockCount) : 10;
+	const totalUnits = catalog.reduce((s, p) => s + stockQtyOf(p), 0);
+	const inStockCount = catalog.filter((p) => stockQtyOf(p) > 0).length;
+	const lowStockCount = catalog.filter((p) => {
+		const q = stockQtyOf(p);
+		return q > 0 && q <= 3;
+	}).length;
+	const soldCount = catalog.filter((p) => stockQtyOf(p) === 0).length;
+
+	const deviceCounts = { Mobile: 0, Tablet: 0, Desktop: 0 };
+	const locationMap = new Map<string, number>();
+	for (const v of visitors) {
+		deviceCounts[v.device] = (deviceCounts[v.device] || 0) + 1;
+		locationMap.set(v.location, (locationMap.get(v.location) ?? 0) + 1);
+	}
+	for (const o of orders) {
+		const cityLabel = o.deliveryAddress?.city?.trim();
+		const label = o.driverLocation?.mapsUrl
+			? `${cityLabel || "Kampala"} (GPS Order)`
+			: cityLabel;
+		if (label) locationMap.set(label, (locationMap.get(label) ?? 0) + 1);
+	}
+	const topLocations = Array.from(locationMap.entries())
+		.sort((a, b) => b[1] - a[1])
+		.slice(0, 6);
+	const deviceTotal = Math.max(1, visitors.length);
 
 	const totalRevenue = orders.reduce((sum, o) => sum + (o.payment.totalUnits || 0), 0);
 	const completedRevenue = orders
@@ -150,10 +182,33 @@ function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 						<span className="ad-stat-value">{orders.length}</span>
 					</div>
 					<div className="ad-stat">
-						<span className="ad-stat-label">Catalog Stock</span>
+						<span className="ad-stat-label">Stock Health</span>
 						<span className="ad-stat-value">
-							{availableCount} live · {soldCount} sold
+							{totalUnits} units · {inStockCount} live
 						</span>
+					</div>
+				</div>
+
+				<div className="ad-stats" style={{ marginTop: 10 }}>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Low Stock (≤ 3)</span>
+						<span className="ad-stat-value" style={{ color: lowStockCount > 0 ? "#d97706" : undefined }}>
+							{lowStockCount}
+						</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Sold Out</span>
+						<span className="ad-stat-value" style={{ color: soldCount > 0 ? "#dc2626" : undefined }}>
+							{soldCount}
+						</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Devices Tracked</span>
+						<span className="ad-stat-value">{visitors.length}</span>
+					</div>
+					<div className="ad-stat">
+						<span className="ad-stat-label">Locations</span>
+						<span className="ad-stat-value">{topLocations.length}</span>
 					</div>
 				</div>
 
@@ -196,6 +251,83 @@ function StoreAnalyticsDashboard(props: { liveOrders?: CustomOrderRecord[] }) {
 						);
 					})}
 				</div>
+			</section>
+
+			<section className="ad-card">
+				<div className="ad-row ad-between" style={{ marginBottom: 12 }}>
+					<h2>Visitor Devices &amp; Locations</h2>
+					<span className="ad-small">Timezone + opt-in order locations</span>
+				</div>
+				<div style={{ display: "grid", gap: 10 }}>
+					{(["Mobile", "Desktop", "Tablet"] as const).map((dev) => {
+						const count = deviceCounts[dev];
+						const pct = visitors.length > 0 ? Math.round((count / deviceTotal) * 100) : 0;
+						return (
+							<div key={dev} style={{ display: "grid", gap: 4 }}>
+								<div className="ad-row ad-between" style={{ fontSize: 13 }}>
+									<strong>{dev}</strong>
+									<span className="ad-small">
+										{count} {count === 1 ? "visit" : "visits"} ({pct}%)
+									</span>
+								</div>
+								<div
+									style={{
+										height: 8,
+										borderRadius: 999,
+										background: "var(--ad-soft)",
+										overflow: "hidden",
+									}}
+								>
+									<div
+										style={{
+											height: "100%",
+											width: `${pct}%`,
+											borderRadius: 999,
+											background: "var(--ad-accent, #2236ff)",
+											transition: "width 0.3s ease",
+										}}
+									/>
+								</div>
+							</div>
+						);
+					})}
+				</div>
+
+				<div style={{ marginTop: 18 }}>
+					<h3 style={{ margin: "0 0 8px", fontSize: 14 }}>Locations</h3>
+					{topLocations.length === 0 ? (
+						<div className="ad-empty">No visitor locations recorded yet.</div>
+					) : (
+						<ul className="ad-orders">
+							{topLocations.map(([loc, count]) => (
+								<li key={loc} className="ad-order" style={{ alignItems: "center" }}>
+									<span style={{ fontWeight: 600 }}>{loc}</span>
+									<span className="ad-small">
+										{count} {count === 1 ? "signal" : "signals"}
+									</span>
+								</li>
+							))}
+						</ul>
+					)}
+				</div>
+
+				{visitors.length > 0 ? (
+					<div style={{ marginTop: 18 }}>
+						<h3 style={{ margin: "0 0 8px", fontSize: 14 }}>Recent Visitors</h3>
+						<ul className="ad-orders">
+							{visitors.slice(0, 10).map((v, idx) => (
+								<li key={`${v.ts}-${idx}`} className="ad-order" style={{ alignItems: "center" }}>
+									<span style={{ fontSize: 13 }}>
+										<strong>{v.device}</strong> · {v.os} / {v.browser} · {v.path}
+									</span>
+									<span className="ad-small">
+										{v.location} · {new Date(v.ts).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}
+									</span>
+								</li>
+							))}
+						</ul>
+					</div>
+				) : null}
 			</section>
 
 			<section className="ad-card">

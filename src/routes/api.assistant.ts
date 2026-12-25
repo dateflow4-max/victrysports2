@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router";
-import { GoogleGenAI } from "@google/genai";
 import { VICTORY_PROFILE } from "../custom/store-profile";
+import { generateAiWithFallback, hasAnyAiProvider } from "../lib/ai-server";
 import { devCatalogItems } from "../shop/dev-catalog";
 import { BASE_SHOE_MODELS } from "../shop/footwear-catalog";
 
@@ -174,33 +174,6 @@ function findCatalogHit(
 				c.title.toLowerCase() === cleanId.toLowerCase(),
 		)
 	);
-}
-
-function extractTextFromInteraction(interaction: unknown): string {
-	if (!interaction || typeof interaction !== "object") return "";
-	const rec = interaction as {
-		output_text?: unknown;
-		steps?: Array<{
-			type?: string;
-			content?: Array<{ type?: string; text?: string }>;
-		}>;
-	};
-	let fullOutput = "";
-	if (Array.isArray(rec.steps)) {
-		for (const step of rec.steps) {
-			if (step?.type === "model_output" && Array.isArray(step.content)) {
-				for (const part of step.content) {
-					if (part?.type === "text" && typeof part.text === "string") {
-						fullOutput += part.text;
-					}
-				}
-			}
-		}
-	}
-	if (!fullOutput && typeof rec.output_text === "string") {
-		fullOutput = rec.output_text;
-	}
-	return fullOutput.trim();
 }
 
 function cleanStr(v: unknown, maxLen: number): string | undefined {
@@ -512,9 +485,6 @@ export const Route = createFileRoute("/api/assistant")({
 	server: {
 		handlers: {
 			POST: async ({ request }) => {
-				const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-				const apiKey = (process.env.GEMINI_API_KEY || metaEnv?.GEMINI_API_KEY || "").trim();
-
 				let body: AssistantRequest;
 				try {
 					body = (await request.json()) as AssistantRequest;
@@ -529,9 +499,9 @@ export const Route = createFileRoute("/api/assistant")({
 
 				const catalogMap = buildCatalogMap(body.catalogSnapshot);
 
-				if (!apiKey) {
+				if (!hasAnyAiProvider()) {
 					const fallback = getLocalFallbackResponse(message, catalogMap);
-					return jsonResponse(fallback);
+					return jsonResponse({ ...fallback, provider: "local" });
 				}
 
 				const catalogLines = Array.from(catalogMap.values())
@@ -582,103 +552,96 @@ export const Route = createFileRoute("/api/assistant")({
 					.join("\n\n");
 
 				try {
-					const ai = new GoogleGenAI({
-						apiKey,
-						httpOptions: { headers: { "User-Agent": "aistudio-build" } },
-					});
-					const interaction = await ai.interactions.create({
-						model: "gemini-helium",
-						input: userInput,
-						system_instruction: systemInstruction,
-						store: false,
-						generation_config: {
-							thinking_level: "low",
-						},
-						response_format: {
-							type: "text",
-							mime_type: "application/json",
-							schema: {
-								type: "object",
-								properties: {
-									reply: {
-										type: "string",
-										description: "Concise 2-4 sentence reply answering or confirming the customization/order.",
-									},
-									expression: {
-										type: "string",
-										description: "One of: idle, curious, thinking, talking, happy, excited.",
-									},
-									recommendedIds: {
-										type: "array",
-										items: { type: "string" },
-										description: "Up to 3 exact product ids ONLY when explicitly requested. Empty array otherwise.",
-									},
-									quickReplies: {
-										type: "array",
-										items: { type: "string" },
-										description: "Up to 4 quick action chip suggestions the shopper can tap to answer or proceed.",
-									},
-									agentActions: {
-										type: "array",
-										description: "Executable kit customization, bag add, or checkout order actions requested by the shopper.",
-										items: {
-											type: "object",
-											properties: {
-												type: {
-													type: "string",
-													description: "One of: customize_jersey, add_to_bag, order_now.",
-												},
-												itemId: {
-													type: "string",
-													description: "Exact IN_STOCK item id from the catalog list.",
-												},
-												quantity: {
-													type: "integer",
-													description: "Order quantity, default 1.",
-												},
-												size: {
-													type: "string",
-													description: "Size e.g. S, M, L, XL, XXL or US 10.",
-												},
-												shoeColorway: {
-													type: "string",
-													description: "Colorway label if item is footwear.",
-												},
-												playerName: {
-													type: "string",
-													description: "Back print name if customizing a jersey.",
-												},
-												playerNumber: {
-													type: "string",
-													description: "Back print number if customizing a jersey.",
-												},
-												sleeveStyle: {
-													type: "string",
-													description: "Short Sleeve or Long Sleeve.",
-												},
-												patchLabel: {
-													type: "string",
-													description: "Competition sleeve patch name or empty.",
-												},
-												crestStyle: {
-													type: "string",
-													description: "Front badge/crest option.",
-												},
-												sponsorText: {
-													type: "string",
-													description: "Front chest sponsor text.",
-												},
+					const aiResult = await generateAiWithFallback({
+						systemInstruction,
+						prompt: userInput,
+						thinkingLevel: "low",
+						jsonSchema: {
+							type: "object",
+							properties: {
+								reply: {
+									type: "string",
+									description: "Concise 2-4 sentence reply answering or confirming the customization/order.",
+								},
+								expression: {
+									type: "string",
+									description: "One of: idle, curious, thinking, talking, happy, excited.",
+								},
+								recommendedIds: {
+									type: "array",
+									items: { type: "string" },
+									description: "Up to 3 exact product ids ONLY when explicitly requested. Empty array otherwise.",
+								},
+								quickReplies: {
+									type: "array",
+									items: { type: "string" },
+									description: "Up to 4 quick action chip suggestions the shopper can tap to answer or proceed.",
+								},
+								agentActions: {
+									type: "array",
+									description: "Executable kit customization, bag add, or checkout order actions requested by the shopper.",
+									items: {
+										type: "object",
+										properties: {
+											type: {
+												type: "string",
+												description: "One of: customize_jersey, add_to_bag, order_now.",
 											},
-											required: ["type", "itemId"],
+											itemId: {
+												type: "string",
+												description: "Exact IN_STOCK item id from the catalog list.",
+											},
+											quantity: {
+												type: "integer",
+												description: "Order quantity, default 1.",
+											},
+											size: {
+												type: "string",
+												description: "Size e.g. S, M, L, XL, XXL or US 10.",
+											},
+											shoeColorway: {
+												type: "string",
+												description: "Colorway label if item is footwear.",
+											},
+											playerName: {
+												type: "string",
+												description: "Back print name if customizing a jersey.",
+											},
+											playerNumber: {
+												type: "string",
+												description: "Back print number if customizing a jersey.",
+											},
+											sleeveStyle: {
+												type: "string",
+												description: "Short Sleeve or Long Sleeve.",
+											},
+											patchLabel: {
+												type: "string",
+												description: "Competition sleeve patch name or empty.",
+											},
+											crestStyle: {
+												type: "string",
+												description: "Front badge/crest option.",
+											},
+											sponsorText: {
+												type: "string",
+												description: "Front chest sponsor text.",
+											},
 										},
+										required: ["type", "itemId"],
 									},
 								},
-								required: ["reply", "expression", "recommendedIds", "quickReplies", "agentActions"],
 							},
+							required: ["reply", "expression", "recommendedIds", "quickReplies", "agentActions"],
 						},
 					});
 
-					const rawText = extractTextFromInteraction(interaction);
+					if (!aiResult) {
+						const fallback = getLocalFallbackResponse(message, catalogMap);
+						return jsonResponse({ ...fallback, provider: "local" });
+					}
+
+					const rawText = aiResult.text;
 					const parsed = parseAssistantJson(rawText);
 
 					if (!parsed) {
@@ -689,6 +652,7 @@ export const Route = createFileRoute("/api/assistant")({
 								recommendations: [],
 								quickReplies: [],
 								agentActions: [],
+								provider: aiResult.provider,
 							});
 						}
 						return jsonResponse(
@@ -716,11 +680,12 @@ export const Route = createFileRoute("/api/assistant")({
 						recommendations,
 						quickReplies: parsed.quickReplies || [],
 						agentActions,
+						provider: aiResult.provider,
 					});
 				} catch (err) {
-					console.warn("Gemini API call failed, falling back to local heuristic response:", err);
+					console.warn("AI providers failed, falling back to local heuristic response:", err);
 					const fallback = getLocalFallbackResponse(message, catalogMap);
-					return jsonResponse(fallback);
+					return jsonResponse({ ...fallback, provider: "local" });
 				}
 			},
 		},

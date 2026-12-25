@@ -1,6 +1,8 @@
 import type { CartLine } from "../lib/cart-migrate";
+import { decrementPieceStockLocal } from "./dev-catalog";
 import {
 	createSupabaseOrder,
+	decrementSupabaseStockForOrder,
 	fetchSupabaseOrderById,
 	fetchSupabaseOrders,
 	subscribeSupabaseOrders,
@@ -121,7 +123,22 @@ export async function submitCustomOrder(order: CustomOrderRecord): Promise<Custo
 	saveLocalOrder(order);
 	if (typeof window !== "undefined") {
 		try {
+			window.localStorage.setItem("victory_has_purchased", "1");
+		} catch {
+			// ignore quota errors
+		}
+		window.dispatchEvent(new Event("victory:order-placed"));
+		for (const item of order.items) {
+			const slug =
+				(item.slug || "").trim() ||
+				item.planId.replace(/^dev-/, "").replace(/-\d+$/, "");
+			if (slug && !slug.startsWith("footwear-")) {
+				void decrementPieceStockLocal(slug, item.quantity || 1);
+			}
+		}
+		try {
 			await createSupabaseOrder(order);
+			void decrementSupabaseStockForOrder(order);
 			void trackStoreMetric("orders");
 		} catch (err) {
 			console.error("Failed to save order to Supabase:", err);

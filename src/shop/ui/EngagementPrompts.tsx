@@ -6,13 +6,15 @@ export interface BeforeInstallPromptEvent extends Event {
 	userChoice: Promise<{ outcome: "accepted" | "dismissed"; platform: string }>;
 }
 
-const DWELL_KEY = "victory_dwell_ms";
 const REVIEW_DONE_KEY = "victory_google_review_done";
 const REVIEW_SNOOZE_KEY = "victory_google_review_snooze_until";
+const REVIEW_SHOWN_SESSION_KEY = "victory_google_review_shown_session";
 const INSTALL_DISMISS_KEY = "victory_install_dismissed_session";
 
 const INSTALL_DELAY_MS = 20_000; // 20 seconds after visiting storefront
-const REVIEW_THRESHOLD_MS = 35_000; // 35 seconds of active storefront time
+const REVIEW_AFTER_CART_DELAY_MS = 4_000; // 4 seconds after adding to cart
+const REVIEW_AFTER_ORDER_DELAY_MS = 2_000; // 2 seconds after placing an order
+const REVIEW_SNOOZE_MS = 7 * 24 * 60 * 60 * 1_000; // 7 days
 
 const PROMPT_STYLES = `
 .vp-modal-backdrop {
@@ -108,6 +110,21 @@ const PROMPT_STYLES = `
 	background: #1a2dd9;
 	box-shadow: 0 6px 22px rgba(34, 54, 255, 0.4);
 }
+.vp-modal-secondary {
+	background: transparent;
+	border: 0;
+	color: var(--body, #64748b);
+	font-size: 13px;
+	font-weight: 600;
+	padding: 6px 12px;
+	cursor: pointer;
+	border-radius: 999px;
+	transition: color .15s ease, background .15s ease;
+}
+.vp-modal-secondary:hover {
+	color: var(--ink, #111111);
+	background: #f1f5f9;
+}
 .vp-modal-close-x {
 	position: absolute;
 	top: 14px;
@@ -146,15 +163,18 @@ export function EngagementPrompts(props: {
 }) {
 	const [showInstallModal, setShowInstallModal] = useState(false);
 	const [showReviewModal, setShowReviewModal] = useState(false);
+	const [reviewTrigger, setReviewTrigger] = useState<"order" | "cart">("cart");
 	const [hoveredStar, setHoveredStar] = useState(5);
 
-	const blockedRoute =
+	const blockedInstallRoute =
 		props.pathname.startsWith("/admin") ||
 		props.pathname.startsWith("/checkout") ||
 		props.pathname.startsWith("/order-complete");
+	const blockedReviewRoute =
+		props.pathname.startsWith("/admin") || props.pathname.startsWith("/checkout");
 
 	useEffect(() => {
-		if (typeof window === "undefined" || blockedRoute) return;
+		if (typeof window === "undefined" || blockedInstallRoute) return;
 
 		// Skip Apple devices entirely per user instruction
 		const ua = window.navigator.userAgent;
@@ -174,45 +194,65 @@ export function EngagementPrompts(props: {
 		}, INSTALL_DELAY_MS);
 
 		return () => window.clearTimeout(timer);
-	}, [blockedRoute]);
+	}, [blockedInstallRoute]);
 
-	// Track active dwell time across storefront visits and show Google Review modal at 35 seconds
+	// Show Google Review modal ONLY after buying an order or adding an item to cart
 	useEffect(() => {
-		if (typeof window === "undefined" || blockedRoute) return;
+		if (typeof window === "undefined" || blockedReviewRoute) return;
 
 		if (new URLSearchParams(window.location.search).get("preview-review") === "1") {
+			setReviewTrigger("order");
 			setShowReviewModal(true);
 			return;
 		}
 
-		if (window.localStorage.getItem(REVIEW_DONE_KEY) === "1") return;
-
-		const snoozedUntil = Number(window.localStorage.getItem(REVIEW_SNOOZE_KEY) || "0");
-		if (snoozedUntil > Date.now()) return;
-
-		const existing = Number(window.localStorage.getItem(DWELL_KEY) || "0");
-		if (existing >= REVIEW_THRESHOLD_MS) {
-			setShowReviewModal(true);
-			return;
-		}
-
-		const interval = window.setInterval(() => {
-			if (document.visibilityState !== "visible") return;
-			const cur = Number(window.localStorage.getItem(DWELL_KEY) || "0");
-			const next = cur + 1_000;
+		const canPrompt = (forceAfterOrder = false): boolean => {
 			try {
-				window.localStorage.setItem(DWELL_KEY, String(next));
+				if (window.localStorage.getItem(REVIEW_DONE_KEY) === "1") return false;
+				if (!forceAfterOrder) {
+					const snoozedUntil = Number(window.localStorage.getItem(REVIEW_SNOOZE_KEY) || "0");
+					if (snoozedUntil > Date.now()) return false;
+					if (window.sessionStorage.getItem(REVIEW_SHOWN_SESSION_KEY) === "1") return false;
+				}
 			} catch {
-				// ignore quota errors
+				return true;
 			}
-			if (next >= REVIEW_THRESHOLD_MS) {
-				setShowReviewModal(true);
-				window.clearInterval(interval);
-			}
-		}, 1_000);
+			return true;
+		};
 
-		return () => window.clearInterval(interval);
-	}, [blockedRoute]);
+		let pendingTimer: number | undefined;
+		const schedulePrompt = (reason: "order" | "cart", delayMs: number) => {
+			if (!canPrompt(reason === "order")) return;
+			if (pendingTimer) window.clearTimeout(pendingTimer);
+			pendingTimer = window.setTimeout(() => {
+				if (!canPrompt(reason === "order")) return;
+				try {
+					window.sessionStorage.setItem(REVIEW_SHOWN_SESSION_KEY, "1");
+				} catch {
+					// ignore
+				}
+				setReviewTrigger(reason);
+				setShowReviewModal(true);
+			}, delayMs);
+		};
+
+		const onCartAdded = () => schedulePrompt("cart", REVIEW_AFTER_CART_DELAY_MS);
+		const onOrderPlaced = () => schedulePrompt("order", REVIEW_AFTER_ORDER_DELAY_MS);
+
+		window.addEventListener("victory:cart-added", onCartAdded);
+		window.addEventListener("victory:order-placed", onOrderPlaced);
+
+		// Also prompt cleanly if a buyer lands on /order-complete after completing checkout
+		if (props.pathname.startsWith("/order-complete")) {
+			schedulePrompt("order", REVIEW_AFTER_ORDER_DELAY_MS);
+		}
+
+		return () => {
+			window.removeEventListener("victory:cart-added", onCartAdded);
+			window.removeEventListener("victory:order-placed", onOrderPlaced);
+			if (pendingTimer) window.clearTimeout(pendingTimer);
+		};
+	}, [blockedReviewRoute, props.pathname]);
 
 	const dismissInstall = () => {
 		setShowInstallModal(false);
@@ -233,6 +273,15 @@ export function EngagementPrompts(props: {
 		await props.onInstall();
 	};
 
+	const snoozeReview = () => {
+		setShowReviewModal(false);
+		try {
+			window.localStorage.setItem(REVIEW_SNOOZE_KEY, String(Date.now() + REVIEW_SNOOZE_MS));
+		} catch {
+			// ignore
+		}
+	};
+
 	const markReviewed = () => {
 		setShowReviewModal(false);
 		try {
@@ -242,7 +291,7 @@ export function EngagementPrompts(props: {
 		}
 	};
 
-	if (blockedRoute) return null;
+	if (blockedInstallRoute && blockedReviewRoute) return null;
 
 	return (
 		<>
@@ -289,9 +338,17 @@ export function EngagementPrompts(props: {
 					role="dialog"
 					aria-modal="true"
 					aria-label="Rate us on Google"
-					onClick={markReviewed}
+					onClick={snoozeReview}
 				>
 					<div className="vp-modal" onClick={(e) => e.stopPropagation()}>
+						<button
+							type="button"
+							className="vp-modal-close-x"
+							onClick={snoozeReview}
+							aria-label="Close"
+						>
+							✕
+						</button>
 						<div className="vp-modal-icon">
 							<svg width="30" height="30" viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
 								<path d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.66-5.17 3.66-9.17z" fill="#4285F4"/>
@@ -300,7 +357,12 @@ export function EngagementPrompts(props: {
 								<path d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.27 0 3.17 2.69 1.18 6.6l4.1 3.15c.95-2.84 3.6-4.95 6.72-4.95z" fill="#EA4335"/>
 							</svg>
 						</div>
-						<h2>Rate Us on Google</h2>
+						<h2>{reviewTrigger === "order" ? "Thanks for your order!" : "Loving your pick?"}</h2>
+						<p>
+							{reviewTrigger === "order"
+								? "Take 10 seconds to rate Victory Sports Hub UG on Google."
+								: "Share a quick Google review to help other Kampala ballers find us."}
+						</p>
 						<div className="vp-stars" aria-label="5 star rating">
 							{[1, 2, 3, 4, 5].map((star) => (
 								<button
@@ -328,6 +390,9 @@ export function EngagementPrompts(props: {
 							>
 								Rate Us on Google ↗
 							</a>
+							<button type="button" className="vp-modal-secondary" onClick={snoozeReview}>
+								Maybe later
+							</button>
 						</div>
 					</div>
 				</div>
