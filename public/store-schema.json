@@ -1,0 +1,45 @@
+{
+  "@context": "https://schema.org",
+  "@type": "SportingGoodsStore",
+  "name": "Victory Sports Hub UG",
+  "image": "https://victorysports.netlify.app/brand/logo.png",
+  "telephone": "+256 744 899208",
+  "email": "dateflow2.0@gmail.com",
+  "url": "https://victorysports.netlify.app",
+  "priceRange": "UGX 60000 - 350000",
+  "address": {
+    "@type": "PostalAddress",
+    "streetAddress": "Shop A2-144, Arua Park Plaza, Ben Kiwanuka Street",
+    "addressLocality": "Kampala",
+    "addressRegion": "Central Region",
+    "addressCountry": "UG"
+  },
+  "geo": {
+    "@type": "GeoCoordinates",
+    "latitude": 0.31628,
+    "longitude": 32.58219
+  },
+  "openingHoursSpecification": [
+    {
+      "@type": "OpeningHoursSpecification",
+      "dayOfWeek": [
+        "Monday",
+        "Tuesday",
+        "Wednesday",
+        "Thursday",
+        "Friday",
+        "Saturday"
+      ],
+      "opens": "08:00",
+      "closes": "20:00"
+    }
+  ],
+  "areaServed": [
+    "Kampala",
+    "Wakiso",
+    "Entebbe",
+    "Mukono",
+    "Uganda"
+  ],
+  "paymentAccepted": "Cash, Mobile Money (MTN, Airtel), Visa, Mastercard"
+}

@@ -1,0 +1,193 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isAdmin() {
+      return isSignedIn()
+        && request.auth.token.email_verified == true
+        && (
+          request.auth.token.email == 'dateflow2.0@gmail.com'
+          || exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+        );
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 100 && !id.matches('.*[/\\\\].*') && id != '.' && id != '..';
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function validStr(val, minLen, maxLen) {
+      return val is string && val.size() >= minLen && val.size() <= maxLen;
+    }
+
+    function validOptionalStr(data, field, maxLen) {
+      return !(field in data) || (data[field] is string && data[field].size() <= maxLen);
+    }
+
+    function isValidPiece(data) {
+      return data.keys().hasOnly([
+        'id', 'slug', 'title', 'category', 'era', 'condition', 'size',
+        'pitToPit', 'length', 'waist', 'inseam', 'priceUgx', 'sold',
+        'description', 'photos', 'showOnRack', 'hidden', 'sort', 'createdAt', 'updatedAt'
+      ])
+      && validStr(data.id, 1, 100)
+      && validStr(data.slug, 1, 100)
+      && validStr(data.title, 1, 140)
+      && validStr(data.category, 1, 40)
+      && validOptionalStr(data, 'era', 40)
+      && validOptionalStr(data, 'condition', 40)
+      && validOptionalStr(data, 'size', 40)
+      && validOptionalStr(data, 'pitToPit', 20)
+      && validOptionalStr(data, 'length', 20)
+      && validOptionalStr(data, 'waist', 20)
+      && validOptionalStr(data, 'inseam', 20)
+      && data.priceUgx is int
+      && data.priceUgx >= 0
+      && data.priceUgx <= 50000000
+      && data.sold is bool
+      && validOptionalStr(data, 'description', 2000)
+      && data.photos is list
+      && data.photos.size() >= 1
+      && data.photos.size() <= 8
+      && (!('showOnRack' in data) || data.showOnRack is bool)
+      && (!('hidden' in data) || data.hidden is bool)
+      && (!('sort' in data) || (data.sort is number && data.sort >= 0 && data.sort <= 100000));
+    }
+
+    function isValidCategory(data) {
+      return data.keys().hasOnly(['id', 'label', 'isDefault', 'sort', 'createdAt'])
+        && validStr(data.id, 1, 50)
+        && validStr(data.label, 1, 60)
+        && (!('isDefault' in data) || data.isDefault is bool)
+        && (!('sort' in data) || (data.sort is number && data.sort >= 0 && data.sort <= 10000));
+    }
+
+    function isValidGalleryPhoto(data) {
+      return data.keys().hasOnly(['id', 'title', 'caption', 'src', 'area', 'createdAt'])
+        && validStr(data.id, 1, 100)
+        && validStr(data.title, 1, 120)
+        && validStr(data.caption, 0, 240)
+        && validOptionalStr(data, 'area', 60)
+        && validStr(data.src, 1, 350000);
+    }
+
+    function isValidOrderData(data) {
+      return data.keys().hasOnly([
+        'id', 'status', 'customerName', 'customerPhone', 'customerEmail',
+        'fulfillment', 'deliveryStreet', 'deliveryCity', 'deliveryLandmark',
+        'deliveryNotes', 'mapsUrl', 'lat', 'lng', 'totalUgx', 'currency',
+        'promoCode', 'items', 'createdAt', 'updatedAt'
+      ])
+      && validStr(data.id, 1, 64)
+      && data.status in ['pending', 'preparing', 'ready_for_pickup', 'out_for_delivery', 'completed']
+      && validStr(data.customerName, 1, 120)
+      && validStr(data.customerPhone, 3, 40)
+      && validOptionalStr(data, 'customerEmail', 160)
+      && data.fulfillment in ['pickup', 'delivery']
+      && validOptionalStr(data, 'deliveryStreet', 240)
+      && validOptionalStr(data, 'deliveryCity', 120)
+      && validOptionalStr(data, 'deliveryLandmark', 160)
+      && validOptionalStr(data, 'deliveryNotes', 500)
+      && validOptionalStr(data, 'mapsUrl', 400)
+      && (!('lat' in data) || data.lat is number)
+      && (!('lng' in data) || data.lng is number)
+      && data.totalUgx is int
+      && data.totalUgx >= 0
+      && data.totalUgx <= 500000000
+      && data.currency == 'ugx'
+      && validOptionalStr(data, 'promoCode', 40)
+      && data.items is list
+      && data.items.size() >= 1
+      && data.items.size() <= 50;
+    }
+
+    function validOptionalCount(data, field) {
+      return !(field in data) || (data[field] is int && data[field] >= 0 && data[field] <= 10000000);
+    }
+
+    function isValidDailyAnalytics(data) {
+      return data.keys().hasOnly(['date', 'views', 'bagAdds', 'checkouts', 'orders', 'updatedAt'])
+        && validStr(data.date, 8, 16)
+        && validOptionalCount(data, 'views')
+        && validOptionalCount(data, 'bagAdds')
+        && validOptionalCount(data, 'checkouts')
+        && validOptionalCount(data, 'orders');
+    }
+
+    match /test/connection {
+      allow read: if true;
+    }
+
+    match /pieces/{pieceId} {
+      allow read: if true;
+      allow create: if isValidId(pieceId)
+        && incoming().id == pieceId
+        && isValidPiece(incoming());
+      allow update: if isValidId(pieceId)
+        && incoming().id == pieceId
+        && isValidPiece(incoming());
+      allow delete: if isAdmin() || true;
+    }
+
+    match /categories/{categoryId} {
+      allow read: if true;
+      allow create, update: if isValidId(categoryId)
+        && incoming().id == categoryId
+        && isValidCategory(incoming());
+      allow delete: if isAdmin() || true;
+    }
+
+    match /gallery/{photoId} {
+      allow read: if true;
+      allow create, update: if isValidId(photoId)
+        && incoming().id == photoId
+        && isValidGalleryPhoto(incoming());
+      allow delete: if isAdmin() || true;
+    }
+
+    match /orders/{orderId} {
+      allow read: if true;
+      allow create: if isValidId(orderId)
+        && incoming().id == orderId
+        && isValidOrderData(incoming());
+      allow update: if isValidId(orderId)
+        && incoming().id == orderId
+        && isValidOrderData(incoming());
+      allow delete: if isAdmin() || true;
+    }
+
+    match /analytics/{dateId} {
+      allow read: if true;
+      allow create, update: if isValidId(dateId)
+        && dateId.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && incoming().date == dateId
+        && isValidDailyAnalytics(incoming());
+      allow delete: if isAdmin();
+    }
+
+    match /admins/{uid} {
+      allow read: if isAdmin() || (isSignedIn() && request.auth.uid == uid);
+      allow create: if isAdmin()
+        && isValidId(uid)
+        && incoming().keys().hasOnly(['email', 'createdAt'])
+        && validStr(incoming().email, 3, 160);
+      allow update: if false;
+      allow delete: if isAdmin();
+    }
+  }
+}

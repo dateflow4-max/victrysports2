@@ -1,0 +1,6 @@
+{
+  "name": "Victory Sports Hub UG",
+  "description": "Authentic football jerseys, custom kits, match boots, and sports gear from Victory Sports Hub UG.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

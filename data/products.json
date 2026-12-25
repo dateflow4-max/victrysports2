@@ -1,0 +1,204 @@
+[
+  {
+    "slug": "racing-stripe-football-jersey",
+    "title": "Portugal Ronaldo #7 Polo Jersey",
+    "category": "jersey",
+    "era": "Y2K",
+    "condition": "9/10",
+    "size": "L",
+    "measures": { "pit_to_pit": "23", "length": "28" },
+    "price": 145000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Cream textured knit center panel with Portugal crest and arched Ronaldo 7 print. Crimson and forest-green floral tapestry sleeves and sides, ribbed polo collar and cuffs.",
+    "photos": [
+      "/catalog/racing-stripe-football-jersey-front.webp",
+      "/catalog/racing-stripe-football-jersey-side.webp"
+    ]
+  },
+  {
+    "slug": "pro-match-football",
+    "title": "Victory Pro Match Football",
+    "category": "gear",
+    "era": "FIFA Spec",
+    "condition": "New",
+    "size": "Size 5",
+    "price": 120000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Thermo-bonded 12-panel match football with micro-textured PU skin for true flight and zero water uptake. Built for match-day turf with air-lock bladder.",
+    "photos": [
+      "/gear/match-ball-pro.jpg",
+      "/gear/match-ball-closeup.jpg"
+    ]
+  },
+  {
+    "slug": "pro-carbon-shin-guards",
+    "title": "Aero Carbon Shin Guards",
+    "category": "gear",
+    "era": "Pro Armor",
+    "condition": "New",
+    "size": "Adult M",
+    "price": 65000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Ultra-light forged carbon-composite outer shell paired with perforated hex-cell EVA impact cushioning and dual breathable compression sleeves.",
+    "photos": [
+      "/gear/shin-guards-pro.jpg",
+      "/gear/shin-guards-closeup.jpg"
+    ]
+  },
+  {
+    "slug": "ravenhawks-satin-jacket",
+    "title": "Ravenhawks Satin Jacket",
+    "category": "outerwear",
+    "era": "’90s",
+    "condition": "8/10",
+    "size": "XL",
+    "measures": { "pit_to_pit": "26", "length": "27" },
+    "price": 165000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Quilted satin with chain-stitch script across the chest. Snap front, striped rib trim. Sheen worn soft at the elbows.",
+    "photos": [
+      "/catalog/ravenhawks-satin-jacket-front.webp",
+      "/catalog/ravenhawks-satin-jacket-side.webp"
+    ]
+  },
+  {
+    "slug": "glass-coyote-tour-tee",
+    "title": "Glass Coyote Tour Tee",
+    "category": "shirt",
+    "era": "’90s",
+    "condition": "8/10",
+    "size": "L",
+    "measures": { "pit_to_pit": "22", "length": "28" },
+    "price": 95000,
+    "currency": "UGX",
+    "available": false,
+    "description": "Single-stitch cotton, faded to charcoal. Cracked front print, two pinholes by the hem. Boxy fit.",
+    "photos": [
+      "/catalog/glass-coyote-tour-tee-front.webp",
+      "/catalog/glass-coyote-tour-tee-side.webp"
+    ]
+  },
+  {
+    "slug": "faded-duck-work-jacket",
+    "title": "Faded Duck Work Jacket",
+    "category": "outerwear",
+    "era": "’90s",
+    "condition": "7/10",
+    "size": "L",
+    "measures": { "pit_to_pit": "25", "length": "25" },
+    "price": 195000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Duck canvas sun faded to sand, blanket lining, corduroy collar. Paint marks and frayed cuffs, all original.",
+    "photos": [
+      "/catalog/faded-duck-work-jacket-front.webp",
+      "/catalog/faded-duck-work-jacket-side.webp"
+    ]
+  },
+  {
+    "slug": "forest-track-jacket",
+    "title": "Forest Track Jacket",
+    "category": "outerwear",
+    "era": "’90s",
+    "condition": "9/10",
+    "size": "M",
+    "measures": { "pit_to_pit": "23", "length": "26" },
+    "price": 115000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Shiny nylon with cream yokes and sleeve stripes. Full zip, stand collar, elastic cuffs. Slight fade, no snags.",
+    "photos": [
+      "/catalog/forest-track-jacket-front.webp",
+      "/catalog/forest-track-jacket-side.webp"
+    ]
+  },
+  {
+    "slug": "brown-leather-bomber",
+    "title": "Brown Leather Bomber",
+    "category": "outerwear",
+    "era": "’90s",
+    "condition": "7/10",
+    "size": "L",
+    "measures": { "pit_to_pit": "24", "length": "25" },
+    "price": 280000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Heavy leather worn soft, creased and lighter at the seams. Rib-knit collar, cuffs and hem, brass zip, two flap pockets. Lining intact.",
+    "photos": [
+      "/catalog/brown-leather-bomber-front.webp",
+      "/catalog/brown-leather-bomber-side.webp"
+    ]
+  },
+  {
+    "slug": "striped-mohair-cardigan",
+    "title": "Striped Mohair Cardigan",
+    "category": "shirt",
+    "era": "’90s",
+    "condition": "8/10",
+    "size": "M",
+    "measures": { "pit_to_pit": "24", "length": "27" },
+    "price": 135000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Fuzzy mohair blend in faded mustard, olive, burgundy and charcoal stripes. Five mismatched buttons, slouchy fit, light pilling.",
+    "photos": [
+      "/catalog/striped-mohair-cardigan-front.webp",
+      "/catalog/striped-mohair-cardigan-side.webp"
+    ]
+  },
+  {
+    "slug": "no-signal-faded-hoodie",
+    "title": "No Signal Faded Hoodie",
+    "category": "outerwear",
+    "era": "’00s",
+    "condition": "7/10",
+    "size": "XL",
+    "measures": { "pit_to_pit": "26", "length": "27" },
+    "price": 110000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Heavyweight fleece faded from black to brown. Cracked puff print, thrashed cuffs and hem, two small holes.",
+    "photos": [
+      "/catalog/no-signal-faded-hoodie-front.webp",
+      "/catalog/no-signal-faded-hoodie-side.webp"
+    ]
+  },
+  {
+    "slug": "camo-double-knee-pants",
+    "title": "Camo Double-Knee Pants",
+    "category": "pants",
+    "era": "’00s",
+    "condition": "7/10",
+    "size": "W34",
+    "measures": { "waist": "34", "inseam": "30" },
+    "price": 160000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Faded woodland camo duck with double knees, a hammer loop and a utility pocket. Straight wide leg, frayed hems.",
+    "photos": [
+      "/catalog/camo-double-knee-pants-front.webp",
+      "/catalog/camo-double-knee-pants-side.webp"
+    ]
+  },
+  {
+    "slug": "racing-stripe-leather",
+    "title": "Racing Stripe Leather",
+    "category": "outerwear",
+    "era": "Y2K",
+    "condition": "8/10",
+    "size": "M",
+    "measures": { "pit_to_pit": "21", "length": "24" },
+    "price": 210000,
+    "currency": "UGX",
+    "available": true,
+    "description": "Black leather with cream and red racing stripes. Snap collar, zip pockets, light cracking at the elbows. Cropped fit.",
+    "photos": [
+      "/catalog/racing-stripe-leather-front.webp",
+      "/catalog/racing-stripe-leather-side.webp"
+    ]
+  }
+]

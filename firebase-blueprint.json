@@ -1,0 +1,146 @@
+{
+  "entities": {
+    "Piece": {
+      "title": "Piece",
+      "description": "A one-of-one sportswear piece, ball, shin guard, or footwear item in the Victory Sports Hub UG catalog.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string", "description": "Slug identifier matching document ID" },
+        "slug": { "type": "string", "description": "URL-safe slug" },
+        "title": { "type": "string", "description": "Display title of the piece" },
+        "category": { "type": "string", "description": "jersey | shirt | pants | outerwear | footwear | gear" },
+        "era": { "type": "string", "description": "Era or spec badge (e.g. Y2K, ’90s, FIFA Spec)" },
+        "condition": { "type": "string", "description": "Condition rating out of 10 or New" },
+        "size": { "type": "string", "description": "Garment or shoe size" },
+        "pitToPit": { "type": "string", "description": "Chest width in inches" },
+        "length": { "type": "string", "description": "Length in inches" },
+        "waist": { "type": "string", "description": "Pants waist in inches" },
+        "inseam": { "type": "string", "description": "Pants inseam in inches" },
+        "priceUgx": { "type": "integer", "description": "Retail price in Ugandan Shillings (UGX)" },
+        "sold": { "type": "boolean", "description": "Whether the 1-of-1 piece has been sold" },
+        "description": { "type": "string", "description": "Detailed garment description and flaws" },
+        "photos": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Ordered image URLs or compressed WebP/JPEG Data URLs (front, side, back, details)"
+        },
+        "showOnRack": { "type": "boolean", "description": "Whether to display on animated home page rail" },
+        "hidden": { "type": "boolean", "description": "Whether a starter catalog item is hidden/removed from the storefront" },
+        "sort": { "type": "number", "description": "Sort order on rack (lowest first)" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "slug", "title", "category", "priceUgx", "sold", "photos", "createdAt", "updatedAt"]
+    },
+    "Category": {
+      "title": "Category",
+      "description": "Storefront filter category persisted across devices.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "label": { "type": "string" },
+        "isDefault": { "type": "boolean" },
+        "sort": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "label", "createdAt"]
+    },
+    "GalleryPhoto": {
+      "title": "GalleryPhoto",
+      "description": "Store interior photo displayed on the /gallery page.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "title": { "type": "string" },
+        "caption": { "type": "string" },
+        "src": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "title", "caption", "src", "createdAt"]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Customer order submitted through WhatsApp checkout with fulfillment, GPS location pin, and UGX total.",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "preparing", "ready_for_pickup", "out_for_delivery", "completed"]
+        },
+        "customerName": { "type": "string" },
+        "customerPhone": { "type": "string" },
+        "customerEmail": { "type": "string" },
+        "fulfillment": { "type": "string", "enum": ["pickup", "delivery"] },
+        "deliveryStreet": { "type": "string" },
+        "deliveryCity": { "type": "string" },
+        "deliveryLandmark": { "type": "string" },
+        "deliveryNotes": { "type": "string" },
+        "mapsUrl": { "type": "string" },
+        "lat": { "type": "number" },
+        "lng": { "type": "number" },
+        "totalUgx": { "type": "integer" },
+        "currency": { "type": "string" },
+        "promoCode": { "type": "string" },
+        "items": {
+          "type": "array",
+          "items": { "type": "object" },
+          "description": "Ordered cart line summaries"
+        },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "status", "customerName", "customerPhone", "fulfillment", "totalUgx", "currency", "items", "createdAt", "updatedAt"]
+    },
+    "AdminUser": {
+      "title": "AdminUser",
+      "description": "Authorized Victory Sports Hub store admin user.",
+      "type": "object",
+      "properties": {
+        "email": { "type": "string", "format": "email" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["email", "createdAt"]
+    },
+    "DailyAnalytics": {
+      "title": "DailyAnalytics",
+      "description": "Lightweight daily store traffic and funnel counters keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "date": { "type": "string" },
+        "views": { "type": "integer" },
+        "bagAdds": { "type": "integer" },
+        "checkouts": { "type": "integer" },
+        "orders": { "type": "integer" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["date", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/pieces/{pieceId}": {
+      "schema": { "$ref": "#/entities/Piece" },
+      "description": "Storefront product catalog (public read, admin write)."
+    },
+    "/categories/{categoryId}": {
+      "schema": { "$ref": "#/entities/Category" },
+      "description": "Storefront category tabs (public read, admin write)."
+    },
+    "/gallery/{photoId}": {
+      "schema": { "$ref": "#/entities/GalleryPhoto" },
+      "description": "Inside Victory Sports store interior gallery (public read, admin write)."
+    },
+    "/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Customer checkout orders (validated guest creation with status='pending', order status management)."
+    },
+    "/analytics/{dateId}": {
+      "schema": { "$ref": "#/entities/DailyAnalytics" },
+      "description": "Daily storefront views, bag adds, checkout starts, and order counts."
+    },
+    "/admins/{uid}": {
+      "schema": { "$ref": "#/entities/AdminUser" },
+      "description": "Verified store administrator records (bootstrapped dateflow2.0@gmail.com)."
+    }
+  }
+}
