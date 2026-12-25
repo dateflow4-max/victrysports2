@@ -1,0 +1,459 @@
+1:19:37 AM: build-image version: 0ff1f19a493fffc84b503391d4575235a5671213 (noble-new-builds)
+1:19:37 AM: buildbot version: 5b9bf8f50283e2510f7cd3cac108879f6a57bb08
+1:19:37 AM: Fetching cached dependencies
+1:19:37 AM: Failed to fetch cache, continuing with build
+1:19:37 AM: Starting to prepare the repo for build
+1:19:37 AM: No cached dependencies found. Cloning fresh repo
+1:19:37 AM: git clone --filter=blob:none https://github.com/dateflow4-max/victrysports2
+1:19:37 AM: Preparing Git Reference refs/heads/main
+1:19:44 AM: Installing dependencies
+1:19:44 AM: mise by @jdx – installing 1 tool
+1:19:44 AM: mise ⇢ python@3.14.3  6ms · already installed
+1:19:44 AM: mise ████████████████ 1/1 · installed 0 tools · 1 already installed in 8ms
+1:19:44 AM: mise ~/.config/mise/config.toml tools: python@3.14.3
+1:19:44 AM: mise by @jdx – installing 1 tool
+1:19:44 AM: mise ⇢ ruby@3.4.13  6ms · already installed
+1:19:44 AM: mise ████████████████ 1/1 · installed 0 tools · 1 already installed in 7ms
+1:19:44 AM: mise ~/.config/mise/config.toml tools: ruby@3.4.13
+1:19:44 AM: mise by @jdx – installing 1 tool
+1:19:44 AM: mise ⇢ go@1.26.2  3ms · already installed
+1:19:44 AM: mise ████████████████ 1/1 · installed 0 tools · 1 already installed in 4ms
+1:19:44 AM: mise ~/.config/mise/config.toml tools: go@1.26.2
+1:19:45 AM: v22.24.0 is already installed.
+1:19:45 AM: Now using node v22.24.0 (npm v10.9.9)
+1:19:45 AM: Enabling Node.js Corepack
+1:19:45 AM: mise by @jdx – installing 1 tool
+1:19:45 AM: mise ⇢ bun@1.3.12  4ms · already installed
+1:19:45 AM: mise ████████████████ 1/1 · installed 0 tools · 1 already installed in 5ms
+1:19:45 AM: mise ~/.config/mise/config.toml tools: bun@1.3.12
+1:19:45 AM: Installing npm packages using bun version 1.3.12
+1:19:45 AM: bun install v1.3.12 (700fc117)
+1:19:45 AM: 2 |   "lockfileVersion": 2,
+1:19:45 AM:                          ^
+1:19:45 AM: error: Unknown lockfile version
+1:19:45 AM:     at bun.lock:2:22
+1:19:45 AM: UnknownLockfileVersion: failed to parse lockfile: 'bun.lock'
+1:19:45 AM: warn: Ignoring lockfile
+1:19:45 AM: Resolving dependencies
+1:19:48 AM: Resolved, downloaded and extracted [3510]
+1:19:49 AM: Saved lockfile
+1:19:49 AM: + @cloudflare/vite-plugin@1.64.0 (v2.2.3 available)
+1:19:49 AM: + @netlify/vite-plugin-tanstack-start@1.4.0
+1:19:49 AM: + @tanstack/devtools-vite@0.8.5 (v0.8.8 available)
+1:19:49 AM: + @tanstack/router-cli@1.167.44 (v1.168.4 available)
+1:19:49 AM: + @types/node@22.20.5 (v26.6.12 available)
+1:19:49 AM: + @types/react@19.3.0 (v19.3.4 available)
+1:19:49 AM: + @types/react-dom@19.3.0
+1:19:49 AM: + @vitejs/plugin-react@6.1.2 (v6.4.0 available)
+1:19:49 AM: + @whop/cli@0.26.0 (v1.8.0 available)
+1:19:49 AM: + typescript@6.0.3 (v7.1.2 available)
+1:19:49 AM: + vite@8.3.4 (v8.4.6 available)
+1:19:49 AM: + wrangler@4.151.0 (v4.177.0 available)
+1:19:49 AM: + @firebase/eslint-plugin-security-rules@0.0.2
+1:19:49 AM: + @google/genai@3.12.0
+1:19:49 AM: + @supabase/supabase-js@2.121.0
+1:19:49 AM: + @tailwindcss/vite@4.3.3 (v4.3.5 available)
+1:19:49 AM: + @tanstack/react-devtools@0.10.13 (v0.10.17 available)
+1:19:49 AM: + @tanstack/react-router@1.170.44 (v1.172.1 available)
+1:19:49 AM: + @tanstack/react-router-devtools@1.167.2 (v1.167.7 available)
+1:19:49 AM: + @tanstack/react-start@1.169.2 (v1.170.3 available)
+1:19:49 AM: + @whop/elements@1.9.0 (v1.10.0 available)
+1:19:49 AM: + @whop/elements-react@1.9.0 (v1.10.0 available)
+1:19:49 AM: + @whop/sdk@2.4.0 (v2.8.1 available)
+1:19:49 AM: + eslint@10.17.0
+1:19:49 AM: + firebase@13.5.1
+1:19:49 AM: + react@19.3.1
+1:19:49 AM: + react-dom@19.3.1
+1:19:49 AM: + tailwindcss@4.3.3 (v4.3.5 available)
+1:19:49 AM: + zustand@5.0.15 (v5.1.1 available)
+1:19:49 AM: 849 packages installed [3.75s]
+1:19:49 AM: Blocked 2 postinstalls. Run `bun pm untrusted` for details.
+1:19:49 AM: npm packages installed using bun
+1:19:49 AM: Successfully installed dependencies
+1:19:49 AM: Detected 1 framework(s)
+1:19:49 AM: "tanstack-start" at version "1.169.2"
+1:19:50 AM: Starting build script
+1:19:50 AM: Section completed: initializing
+1:19:51 AM: ​
+1:19:51 AM: Netlify Build                                                 
+1:19:51 AM: ────────────────────────────────────────────────────────────────
+1:19:51 AM: ​
+1:19:51 AM: ❯ Version
+1:19:51 AM:   @netlify/build 37.11.3
+1:19:51 AM: ​
+1:19:51 AM: ❯ Flags
+1:19:51 AM:   accountId: 68f7aaa1e347469bf4d251cc
+1:19:51 AM:   baseRelDir: true
+1:19:51 AM:   buildId: 6b2eebf79a220100528f3019
+1:19:51 AM:   deployId: 6b2eebf79a220100528f301b
+1:19:51 AM:   serverDistDir: /tmp/server-6b2eebf79a220100528f301b
+1:19:51 AM: ​
+1:19:51 AM: ❯ Current directory
+1:19:51 AM:   /opt/build/repo
+1:19:51 AM: ​
+1:19:51 AM: ❯ Config file
+1:19:51 AM:   /opt/build/repo/netlify.toml
+1:19:51 AM: ​
+1:19:51 AM: ❯ Context
+1:19:51 AM:   production
+1:19:51 AM: ​
+1:19:51 AM: build.command from netlify.toml                               
+1:19:51 AM: ────────────────────────────────────────────────────────────────
+1:19:51 AM: ​
+1:19:51 AM: $ npm run build:netlify
+1:19:51 AM: > build:netlify
+1:19:51 AM: > NETLIFY=true node scripts/guard.mjs && node scripts/sync-products.js && NETLIFY=true vite build
+1:19:51 AM: [guard] ok: 112 core files, 635 files checked.
+1:19:53 AM: [sync-products] Merged live Supabase inventory (14 row(s)).
+1:19:53 AM: [sync-products] Wrote /opt/build/repo/public/robots.txt
+1:19:53 AM: [sync-products] Wrote /opt/build/repo/public/sitemap.xml
+1:19:53 AM: [sync-products] Wrote /opt/build/repo/public/llms.txt
+1:19:53 AM: [sync-products] Wrote /opt/build/repo/public/store-schema.json & /opt/build/repo/public/products-schema.json
+1:19:53 AM: [sync-products] Successfully verified 14 products.
+1:19:56 AM: vite v8.3.4 building client environment for production...
+1:19:56 AM: transforming...
+1:19:57 AM: ✓ 418 modules transformed.
+1:19:57 AM: rendering chunks...
+1:19:58 AM: computing gzip size...
+1:19:58 AM: dist/client/assets/styles-CMpWTYpT.css               12.77 kB │ gzip:   3.00 kB
+1:19:58 AM: dist/client/assets/pages.about-us-Ddh4Rzwi.js         0.07 kB │ gzip:   0.08 kB
+1:19:58 AM: dist/client/assets/policy.functions-CPetJh_q.js       0.16 kB │ gzip:   0.16 kB
+1:19:58 AM: dist/client/assets/rack.functions-C6HliNzN.js         0.16 kB │ gzip:   0.16 kB
+1:19:58 AM: dist/client/assets/pages.contact-eybSO216.js          0.18 kB │ gzip:   0.16 kB
+1:19:58 AM: dist/client/assets/policies._slug-BBJVVnvv.js         0.18 kB │ gzip:   0.16 kB
+1:19:58 AM: dist/client/assets/shared-CQgR4xbF.js                 0.34 kB │ gzip:   0.26 kB
+1:19:58 AM: dist/client/assets/piece._slug-DawM8QdV.js            0.37 kB │ gzip:   0.28 kB
+1:19:58 AM: dist/client/assets/products._slug-DawM8QdV.js         0.37 kB │ gzip:   0.28 kB
+1:19:58 AM: dist/client/assets/routes-Dorstd_m.js                 0.37 kB │ gzip:   0.28 kB
+1:19:58 AM: dist/client/assets/policies._slug-DZrIYcEt.js         0.38 kB │ gzip:   0.27 kB
+1:19:58 AM: dist/client/assets/products._slug-CHy6GU9V.js         0.39 kB │ gzip:   0.28 kB
+1:19:58 AM: dist/client/assets/useSearch-DxtmM4Qa.js              0.43 kB │ gzip:   0.22 kB
+1:19:58 AM: dist/client/assets/useRouter-DgUcXw_t.js              0.52 kB │ gzip:   0.34 kB
+1:19:58 AM: dist/client/assets/routes-JWvrjvaH.js                 0.52 kB │ gzip:   0.36 kB
+1:19:58 AM: dist/client/assets/PhonePhoto-BYD8Agpq.js             0.55 kB │ gzip:   0.40 kB
+1:19:58 AM: dist/client/assets/admin-BTVE8twf.js                  0.56 kB │ gzip:   0.39 kB
+1:19:58 AM: dist/client/assets/Back-UozWqYRo.js                   0.73 kB │ gzip:   0.49 kB
+1:19:58 AM: dist/client/assets/environment-BkuDB2m6.js            0.89 kB │ gzip:   0.63 kB
+1:19:58 AM: dist/client/assets/rack-DL8aobAn.js                   0.97 kB │ gzip:   0.51 kB
+1:19:58 AM: dist/client/assets/theme-DymLV-su.js                  1.28 kB │ gzip:   0.70 kB
+1:19:58 AM: dist/client/assets/store-BEZmwsM8.js                  1.32 kB │ gzip:   0.69 kB
+1:19:58 AM: dist/client/assets/bag-motion-XRDaUQyk.js             1.47 kB │ gzip:   0.82 kB
+1:19:58 AM: dist/client/assets/preload-helper-BLdHbfdN.js         1.51 kB │ gzip:   0.79 kB
+1:19:58 AM: dist/client/assets/wishlist-C8PGs_cB.js               1.90 kB │ gzip:   0.98 kB
+1:19:58 AM: dist/client/assets/categories-KB96ZHDi.js             2.15 kB │ gzip:   0.76 kB
+1:19:58 AM: dist/client/assets/useMatch-fLS_tSdr.js               2.33 kB │ gzip:   1.05 kB
+1:19:58 AM: dist/client/assets/middleware-BP9s3BAg.js             2.55 kB │ gzip:   1.25 kB
+1:19:58 AM: dist/client/assets/store-profile-Cf6X3zip.js          2.75 kB │ gzip:   1.34 kB
+1:19:58 AM: dist/client/assets/tslib.es6-CPKdVN3z.js              2.90 kB │ gzip:   1.40 kB
+1:19:58 AM: dist/client/assets/store.config-Hthlvtn-.js           3.01 kB │ gzip:   1.52 kB
+1:19:58 AM: dist/client/assets/shop.config-Sfl1q2eJ.js            3.44 kB │ gzip:   1.85 kB
+1:19:58 AM: dist/client/assets/lazyRouteComponent-DSSkNZJq.js     4.13 kB │ gzip:   1.43 kB
+1:19:58 AM: dist/client/assets/cart-BC-gXEfe.js                   4.56 kB │ gzip:   1.96 kB
+1:19:58 AM: dist/client/assets/gallery-erVoWU35.js                4.77 kB │ gzip:   2.01 kB
+1:19:58 AM: dist/client/assets/track-BAtcrDVx.js                  5.67 kB │ gzip:   2.41 kB
+1:19:58 AM: dist/client/assets/admin.connect-BSsIjfyj.js          7.13 kB │ gzip:   2.67 kB
+1:19:58 AM: dist/client/assets/react-sySUN5R7.js                  8.53 kB │ gzip:   3.28 kB
+1:19:58 AM: dist/client/assets/use-page-visibility-U6ddAL4l.js    8.68 kB │ gzip:   3.64 kB
+1:19:58 AM: dist/client/assets/wishlist-D2iwdwh3.js               9.45 kB │ gzip:   3.29 kB
+1:19:58 AM: dist/client/assets/collections._label-D2gTRFIC.js     9.64 kB │ gzip:   3.71 kB
+1:19:58 AM: dist/client/assets/hub-shared-B0mfyEDf.js             9.99 kB │ gzip:   3.54 kB
+1:19:58 AM: dist/client/assets/warm-checkout-BGzit1-9.js         14.64 kB │ gzip:   4.45 kB
+1:19:58 AM: dist/client/assets/order-complete-m6HOgDV8.js        15.79 kB │ gzip:   5.00 kB
+1:19:58 AM: dist/client/assets/dev-catalog-CmvWXWmB.js           19.01 kB │ gzip:   5.98 kB
+1:19:58 AM: dist/client/assets/piece._slug-CbylG9NJ.js           20.06 kB │ gzip:   6.36 kB
+1:19:58 AM: dist/client/assets/footwear-hj5wv_h-.js              23.99 kB │ gzip:   6.19 kB
+1:19:58 AM: dist/client/assets/import-client-Z-Q9_yYW.js         25.18 kB │ gzip:  10.47 kB
+1:19:58 AM: dist/client/assets/checkout._planId-9iFGjuQ6.js      30.99 kB │ gzip:   9.03 kB
+1:19:58 AM: dist/client/assets/createServerFn-Dqpogf5Q.js        36.31 kB │ gzip:  11.70 kB
+1:19:58 AM: dist/client/assets/AdminFrame-CQTGf5Ft.js            36.38 kB │ gzip:   9.78 kB
+1:19:58 AM: dist/client/assets/customize--7SVZztO.js             36.46 kB │ gzip:   9.70 kB
+1:19:58 AM: dist/client/assets/Rack-3W_eCb_c.js                  37.58 kB │ gzip:  11.67 kB
+1:19:58 AM: dist/client/assets/admin.import-C7BRfpO1.js          50.69 kB │ gzip:  14.52 kB
+1:19:58 AM: dist/client/assets/link-Qq_AnVsI.js                  63.48 kB │ gzip:  22.78 kB
+1:19:58 AM: dist/client/assets/admin.index-iYHz4bz7.js          113.65 kB │ gzip:  26.85 kB
+1:19:58 AM: dist/client/assets/store-settings-CRWluylw.js       225.18 kB │ gzip:  58.95 kB
+1:19:58 AM: dist/client/assets/index-Bn-6Ny3y.js                418.54 kB │ gzip: 122.12 kB
+1:19:58 AM: dist/client/assets/firebase-hygtuAWh.js             577.19 kB │ gzip: 175.63 kB
+1:19:58 AM: [plugin builtin:vite-reporter] 
+1:19:58 AM: (!) Some chunks are larger than 500 kB after minification. Consider:
+1:19:58 AM: - Using dynamic import() to code-split the application
+1:19:58 AM: - Use build.rolldownOptions.output.codeSplitting to improve chunking: https://rolldown.rs/reference/OutputOptions.codeSplitting
+1:19:58 AM: - Adjust chunk size limit for this warning via build.chunkSizeWarningLimit.
+1:19:58 AM: ✓ built in 1.50s
+1:19:58 AM: vite v8.3.4 building ssr environment for production...
+1:19:58 AM: transforming...
+1:19:59 AM: ✓ 324 modules transformed.
+1:19:59 AM: rendering chunks...
+1:19:59 AM: 10:19:59 PM [vite] ⬥ Netlify ✓ Wrote SSR entry point to .netlify/v1/functions/netlify-vite-plugin.mjs
+1:19:59 AM: computing gzip size...
+1:19:59 AM: dist/server/assets/supabase-store-C0RyHaV8.js                0.07 kB │ gzip:   0.09 kB
+1:19:59 AM: dist/server/assets/start-COmmreO7.js                         0.12 kB │ gzip:   0.12 kB
+1:19:59 AM: dist/server/assets/pages.about-us-7mX9G9Mc.js                0.18 kB │ gzip:   0.15 kB
+1:19:59 AM: dist/server/assets/empty-plugin-adapters-CeyhLWeJ.js         0.20 kB │ gzip:   0.14 kB
+1:19:59 AM: dist/server/assets/types-BzwCyHiT.js                         0.25 kB │ gzip:   0.20 kB
+1:19:59 AM: dist/server/assets/rack.functions-4sOEm3Hm.js                0.31 kB │ gzip:   0.23 kB
+1:19:59 AM: dist/server/assets/pages.contact-Cnpr1Bmd.js                 0.34 kB │ gzip:   0.24 kB
+1:19:59 AM: dist/server/assets/policies._slug-Uvqpxal-.js                0.34 kB │ gzip:   0.24 kB
+1:19:59 AM: dist/server/assets/policy.functions-B4b_-QGW.js              0.36 kB │ gzip:   0.26 kB
+1:19:59 AM: dist/server/assets/createServerRpc-DcNON3uP.js               0.36 kB │ gzip:   0.25 kB
+1:19:59 AM: dist/server/assets/createSsrRpc-DMOxS5bQ.js                  0.50 kB │ gzip:   0.31 kB
+1:19:59 AM: dist/server/assets/products._slug-CjQrV5We.js                0.58 kB │ gzip:   0.36 kB
+1:19:59 AM: dist/server/assets/routes-CtOs1l1Q.js                        0.64 kB │ gzip:   0.39 kB
+1:19:59 AM: dist/server/assets/link-preview.functions-DifLgNlm.js        0.64 kB │ gzip:   0.35 kB
+1:19:59 AM: dist/server/assets/piece._slug-CWRNf4-M.js                   0.65 kB │ gzip:   0.39 kB
+1:19:59 AM: dist/server/assets/products._slug-TUUTw-sH.js                0.66 kB │ gzip:   0.40 kB
+1:19:59 AM: dist/server/assets/policies._slug-cFB5qYrM.js                0.67 kB │ gzip:   0.40 kB
+1:19:59 AM: dist/server/assets/store-name.functions-Bi-BCOjG.js          0.69 kB │ gzip:   0.35 kB
+1:19:59 AM: dist/server/assets/__root-ysdpkAOe.js                        0.73 kB │ gzip:   0.36 kB
+1:19:59 AM: dist/server/assets/routes-BXyiR4ns.js                        0.86 kB │ gzip:   0.48 kB
+1:19:59 AM: dist/server/assets/PhonePhoto-L2vlXYDA.js                    0.89 kB │ gzip:   0.54 kB
+1:19:59 AM: dist/server/assets/policy.functions-LUmyabuj.js              0.92 kB │ gzip:   0.46 kB
+1:19:59 AM: dist/server/assets/admin-Dh8skaE-.js                         0.95 kB │ gzip:   0.51 kB
+1:19:59 AM: dist/server/assets/Back-BXmo6lch.js                          1.17 kB │ gzip:   0.66 kB
+1:19:59 AM: dist/server/assets/environment-J3AXTPxP.js                   1.20 kB │ gzip:   0.74 kB
+1:19:59 AM: dist/server/assets/shop.config-DNA7aprA.js                   1.24 kB │ gzip:   0.67 kB
+1:19:59 AM: dist/server/assets/admin.functions-JcqBOVgG.js               1.24 kB │ gzip:   0.56 kB
+1:19:59 AM: dist/server/assets/rack.functions-BFTBvPVe.js                1.26 kB │ gzip:   0.61 kB
+1:19:59 AM: dist/server/assets/piece.functions-T5qhhK5c.js               1.66 kB │ gzip:   0.79 kB
+1:19:59 AM: dist/server/assets/rack-BoNbYZHJ.js                          1.66 kB │ gzip:   0.72 kB
+1:19:59 AM: dist/server/assets/codes.server-DYjowqg7.js                  1.83 kB │ gzip:   0.91 kB
+1:19:59 AM: dist/server/assets/signup.functions-C56oxl8i.js              1.90 kB │ gzip:   0.91 kB
+1:19:59 AM: dist/server/assets/use-page-visibility-CGsLfgRj.js           1.95 kB │ gzip:   0.76 kB
+1:19:59 AM: dist/server/assets/theme-C1Bu6XQq.js                         2.01 kB │ gzip:   1.02 kB
+1:19:59 AM: dist/server/assets/store-CJTQUJef.js                         2.07 kB │ gzip:   0.97 kB
+1:19:59 AM: dist/server/assets/order-complete-checks-Ccbj-8r9.js         2.98 kB │ gzip:   1.08 kB
+1:19:59 AM: dist/server/assets/order-complete-DtRKVmxm.js                3.01 kB │ gzip:   1.29 kB
+1:19:59 AM: dist/server/assets/catalog.functions-DORqIRZ4.js             3.03 kB │ gzip:   1.10 kB
+1:19:59 AM: dist/server/assets/store-profile-Czcx8lq1.js                 3.05 kB │ gzip:   1.44 kB
+1:19:59 AM: dist/server/assets/firebase-ChNBgZNM.js                      3.20 kB │ gzip:   1.45 kB
+1:19:59 AM: dist/server/assets/store.server-DpUhjKC5.js                  3.42 kB │ gzip:   1.38 kB
+1:19:59 AM: dist/server/assets/categories-CjpJlDmj.js                    3.46 kB │ gzip:   1.05 kB
+1:19:59 AM: dist/server/assets/_tanstack-start-manifest_v-DIyPfBNG.js    5.70 kB │ gzip:   1.56 kB
+1:19:59 AM: dist/server/assets/gate.server-D6_ix7iw.js                   6.03 kB │ gzip:   2.18 kB
+1:19:59 AM: dist/server/assets/gallery-PT_F6uzv.js                       6.69 kB │ gzip:   2.40 kB
+1:19:59 AM: dist/server/assets/order.server-Bq3aW2aO.js                  6.72 kB │ gzip:   2.39 kB
+1:19:59 AM: dist/server/assets/order.functions-BR0RP_4o.js               7.69 kB │ gzip:   2.37 kB
+1:19:59 AM: dist/server/assets/cart-CY6JbwOG.js                          7.85 kB │ gzip:   2.71 kB
+1:19:59 AM: dist/server/assets/track-D2hRv1kd.js                         8.22 kB │ gzip:   2.93 kB
+1:19:59 AM: dist/server/assets/quantities.server-DqyDs2vv.js             8.57 kB │ gzip:   3.10 kB
+1:19:59 AM: dist/server/assets/store-settings-B5qX4HNa.js                9.92 kB │ gzip:   3.19 kB
+1:19:59 AM: dist/server/assets/countries-CRjuQTgk.js                    10.84 kB │ gzip:   2.67 kB
+1:19:59 AM: dist/server/assets/wishlist-DGnlvN_y.js                     11.35 kB │ gzip:   3.65 kB
+1:19:59 AM: dist/server/assets/admin.connect-BCoW6IIx.js                11.66 kB │ gzip:   3.54 kB
+1:19:59 AM: dist/server/assets/oauth.server-dDbPLC5x.js                 11.81 kB │ gzip:   4.26 kB
+1:19:59 AM: dist/server/assets/collections._label-B4Xkr0pl.js           13.98 kB │ gzip:   4.53 kB
+1:19:59 AM: dist/server/assets/warm-checkout--ZWXIf2b.js                18.82 kB │ gzip:   5.20 kB
+1:19:59 AM: dist/server/assets/order-complete-CfbVoGHy.js               20.71 kB │ gzip:   5.26 kB
+1:19:59 AM: dist/server/assets/import-client-CsjX9RDz.js                21.87 kB │ gzip:   7.86 kB
+1:19:59 AM: dist/server/assets/piece._slug-WPA4LDRA.js                  28.88 kB │ gzip:   7.87 kB
+1:19:59 AM: dist/server/assets/catalog.server-BiUqKBBP.js               30.13 kB │ gzip:   8.21 kB
+1:19:59 AM: dist/server/assets/footwear-CBnfuW7X.js                     32.16 kB │ gzip:   7.32 kB
+1:19:59 AM: dist/server/assets/PolicyView-DsVV9BIT.js                   33.84 kB │ gzip:   8.32 kB
+1:19:59 AM: dist/server/assets/meta-1ZV6Y0we.js                         34.49 kB │ gzip:  10.62 kB
+1:19:59 AM: dist/server/assets/AdminFrame-DKAFuMU6.js                   39.41 kB │ gzip:  10.17 kB
+1:19:59 AM: dist/server/assets/checkout._planId-CW7MV4Td.js             47.12 kB │ gzip:  11.14 kB
+1:19:59 AM: dist/server/assets/Rack-D1bR6-qy.js                         53.46 kB │ gzip:  14.06 kB
+1:19:59 AM: dist/server/assets/customize-BIk83wXT.js                    56.47 kB │ gzip:  12.25 kB
+1:19:59 AM: dist/server/assets/selling.server-BHPOrUba.js               57.04 kB │ gzip:  18.70 kB
+1:19:59 AM: dist/server/assets/plan-Dsuas-UC.js                         67.40 kB │ gzip:  22.87 kB
+1:19:59 AM: dist/server/assets/whop.server-DY_7cHRS.js                  70.94 kB │ gzip:  21.10 kB
+1:19:59 AM: dist/server/assets/admin.import-BH3v-qNo.js                 84.18 kB │ gzip:  19.59 kB
+1:19:59 AM: dist/server/server.js                                      107.17 kB │ gzip:  27.97 kB
+1:19:59 AM: dist/server/assets/admin.index-DbCm5nMV.js                 199.91 kB │ gzip:  37.98 kB
+1:19:59 AM: dist/server/assets/router-CcOw9I0K.js                      494.19 kB │ gzip: 126.87 kB
+1:19:59 AM: [INEFFECTIVE_DYNAMIC_IMPORT] src/shop/supabase-store.ts is dynamically imported by src/lib/wishlist.ts but also statically imported by src/custom/checkout/PreviewCheckout.tsx, src/dropship/admin/AddPieceTab.tsx, src/dropship/admin/CategoriesTab.tsx, src/dropship/admin/CustomersTab.tsx, src/dropship/admin/MoneyTab.tsx, ..., dynamic import will not move module into another chunk.
+1:19:59 AM: 
+1:19:59 AM: ✓ built in 1.19s
+1:19:59 AM: ​
+1:19:59 AM: (build.command completed in 7.7s)
+1:19:59 AM: ​
+1:19:59 AM: Functions bundling                                            
+1:19:59 AM: ────────────────────────────────────────────────────────────────
+1:19:59 AM: ​
+1:19:59 AM: Packaging Functions generated by your framework:
+1:19:59 AM:  - netlify-vite-plugin.mjs
+1:19:59 AM: ​
+1:19:59 AM: Packaging Functions from netlify/functions directory:
+1:19:59 AM:  - keep-alive.ts
+1:19:59 AM:  - seo-feed.ts
+1:19:59 AM: ​
+1:20:12 AM: ​
+1:20:12 AM: (Functions bundling completed in 13.1s)
+1:20:13 AM: ​
+1:20:13 AM: Scanning for secrets in code and build output.                
+1:20:13 AM: ────────────────────────────────────────────────────────────────
+1:20:13 AM: ​
+1:20:13 AM: ​
+1:20:13 AM: ❯ Scanning complete. 635 file(s) scanned. Secrets scanning found 2 instance(s) of secrets in build output or repo code.
+1:20:13 AM: ​
+1:20:13 AM: Secret env var "OPENROUTER_MODEL"'s value detected:
+1:20:13 AM:   found value at line 24 in .env.example
+1:20:13 AM:   found value at line 154 in src/lib/ai-server.ts
+1:20:13 AM:   found value at line 158 in src/lib/ai-server.ts
+1:20:13 AM: Secret env var "SITE_URL"'s value detected:
+1:20:13 AM:   found value at line 27 in .env.example
+1:20:13 AM:   found value at line 28 in netlify/functions/seo-feed.ts
+1:20:13 AM:   found value at line 14 in public/llms.txt
+1:20:13 AM:   found value at line 23 in public/llms.txt
+1:20:13 AM:   found value at line 24 in public/llms.txt
+1:20:13 AM:   found value at line 28 in public/llms.txt
+1:20:13 AM:   found value at line 29 in public/llms.txt
+1:20:13 AM:   found value at line 30 in public/llms.txt
+1:20:13 AM:   found value at line 31 in public/llms.txt
+1:20:13 AM:   found value at line 32 in public/llms.txt
+1:20:13 AM:   found value at line 33 in public/llms.txt
+1:20:13 AM:   found value at line 34 in public/llms.txt
+1:20:13 AM:   found value at line 35 in public/llms.txt
+1:20:13 AM:   found value at line 36 in public/llms.txt
+1:20:13 AM:   found value at line 37 in public/llms.txt
+1:20:13 AM:   found value at line 38 in public/llms.txt
+1:20:13 AM:   found value at line 39 in public/llms.txt
+1:20:13 AM:   found value at line 42 in public/llms.txt
+1:20:13 AM:   found value at line 43 in public/llms.txt
+1:20:13 AM:   found value at line 44 in public/llms.txt
+1:20:13 AM:   found value at line 45 in public/llms.txt
+1:20:13 AM:   found value at line 46 in public/llms.txt
+1:20:13 AM:   found value at line 47 in public/llms.txt
+1:20:13 AM:   found value at line 48 in public/llms.txt
+1:20:13 AM:   found value at line 49 in public/llms.txt
+1:20:13 AM:   found value at line 50 in public/llms.txt
+1:20:13 AM:   found value at line 51 in public/llms.txt
+1:20:13 AM:   found value at line 52 in public/llms.txt
+1:20:13 AM:   found value at line 53 in public/llms.txt
+1:20:13 AM:   found value at line 54 in public/llms.txt
+1:20:13 AM:   found value at line 55 in public/llms.txt
+1:20:13 AM:   found value at line 7 in public/products-schema.json
+1:20:13 AM:   found value at line 16 in public/products-schema.json
+1:20:13 AM:   found value at line 26 in public/products-schema.json
+1:20:13 AM:   found value at line 35 in public/products-schema.json
+1:20:13 AM:   found value at line 45 in public/products-schema.json
+1:20:13 AM:   found value at line 54 in public/products-schema.json
+1:20:13 AM:   found value at line 64 in public/products-schema.json
+1:20:13 AM:   found value at line 73 in public/products-schema.json
+1:20:13 AM:   found value at line 83 in public/products-schema.json
+1:20:13 AM:   found value at line 92 in public/products-schema.json
+1:20:13 AM:   found value at line 102 in public/products-schema.json
+1:20:13 AM:   found value at line 111 in public/products-schema.json
+1:20:13 AM:   found value at line 121 in public/products-schema.json
+1:20:13 AM:   found value at line 130 in public/products-schema.json
+1:20:13 AM:   found value at line 140 in public/products-schema.json
+1:20:13 AM:   found value at line 149 in public/products-schema.json
+1:20:13 AM:   found value at line 159 in public/products-schema.json
+1:20:13 AM:   found value at line 168 in public/products-schema.json
+1:20:13 AM:   found value at line 178 in public/products-schema.json
+1:20:13 AM:   found value at line 187 in public/products-schema.json
+1:20:13 AM:   found value at line 197 in public/products-schema.json
+1:20:13 AM:   found value at line 206 in public/products-schema.json
+1:20:13 AM:   found value at line 216 in public/products-schema.json
+1:20:13 AM:   found value at line 225 in public/products-schema.json
+1:20:13 AM:   found value at line 235 in public/products-schema.json
+1:20:13 AM:   found value at line 244 in public/products-schema.json
+1:20:13 AM:   found value at line 254 in public/products-schema.json
+1:20:13 AM:   found value at line 263 in public/products-schema.json
+1:20:13 AM:   found value at line 29 in public/robots.txt
+1:20:13 AM:   found value at line 30 in public/robots.txt
+1:20:13 AM:   found value at line 4 in public/sitemap.xml
+1:20:13 AM:   found value at line 10 in public/sitemap.xml
+1:20:13 AM:   found value at line 16 in public/sitemap.xml
+1:20:13 AM:   found value at line 22 in public/sitemap.xml
+1:20:13 AM:   found value at line 28 in public/sitemap.xml
+1:20:13 AM:   found value at line 34 in public/sitemap.xml
+1:20:13 AM:   found value at line 40 in public/sitemap.xml
+1:20:13 AM:   found value at line 46 in public/sitemap.xml
+1:20:13 AM:   found value at line 52 in public/sitemap.xml
+1:20:13 AM:   found value at line 58 in public/sitemap.xml
+1:20:13 AM:   found value at line 64 in public/sitemap.xml
+1:20:13 AM:   found value at line 70 in public/sitemap.xml
+1:20:13 AM:   found value at line 76 in public/sitemap.xml
+1:20:13 AM:   found value at line 82 in public/sitemap.xml
+1:20:13 AM:   found value at line 88 in public/sitemap.xml
+1:20:13 AM:   found value at line 94 in public/sitemap.xml
+1:20:13 AM:   found value at line 100 in public/sitemap.xml
+1:20:13 AM:   found value at line 106 in public/sitemap.xml
+1:20:13 AM:   found value at line 112 in public/sitemap.xml
+1:20:13 AM:   found value at line 118 in public/sitemap.xml
+1:20:13 AM:   found value at line 124 in public/sitemap.xml
+1:20:13 AM:   found value at line 130 in public/sitemap.xml
+1:20:13 AM:   found value at line 136 in public/sitemap.xml
+1:20:13 AM:   found value at line 142 in public/sitemap.xml
+1:20:13 AM:   found value at line 148 in public/sitemap.xml
+1:20:13 AM:   found value at line 154 in public/sitemap.xml
+1:20:13 AM:   found value at line 160 in public/sitemap.xml
+1:20:13 AM:   found value at line 166 in public/sitemap.xml
+1:20:13 AM:   found value at line 172 in public/sitemap.xml
+1:20:13 AM:   found value at line 178 in public/sitemap.xml
+1:20:13 AM:   found value at line 184 in public/sitemap.xml
+1:20:13 AM:   found value at line 190 in public/sitemap.xml
+1:20:13 AM:   found value at line 196 in public/sitemap.xml
+1:20:13 AM:   found value at line 202 in public/sitemap.xml
+1:20:13 AM:   found value at line 208 in public/sitemap.xml
+1:20:13 AM:   found value at line 5 in public/store-schema.json
+1:20:13 AM:   found value at line 8 in public/store-schema.json
+1:20:13 AM:   found value at line 14 in scripts/sync-products.js
+1:20:13 AM:   found value at line 171 in src/lib/ai-server.ts
+1:20:13 AM:   found value at line 20 in src/lib/seo-feed.server.ts
+1:20:13 AM:   found value at line 87 in src/routes/__root.tsx
+1:20:13 AM:   found value at line 90 in src/routes/__root.tsx
+1:20:13 AM:   found value at line 309 in src/routes/__root.tsx
+1:20:13 AM:   found value at line 61 in src/routes/piece.$slug.tsx
+1:20:13 AM: ​
+1:20:13 AM: To prevent exposing secrets, the build will fail until these secret values are not found in build output or repo files.
+1:20:13 AM: ​
+1:20:13 AM: If these are expected, use SECRETS_SCAN_OMIT_PATHS, SECRETS_SCAN_OMIT_KEYS, or SECRETS_SCAN_ENABLED to prevent detecting.
+1:20:13 AM: ​
+1:20:13 AM: For more information on secrets scanning, see the Netlify Docs: https://ntl.fyi/configure-secrets-scanning
+1:20:13 AM: ​
+1:20:13 AM: Secrets scanning detected secrets in files during build.      
+1:20:13 AM: ────────────────────────────────────────────────────────────────
+1:20:13 AM: ​
+1:20:13 AM:   Error message
+1:20:13 AM:   Secrets scanning found secrets in build.
+1:20:13 AM: ​
+1:20:13 AM:   Resolved config
+1:20:13 AM:   build:
+1:20:13 AM:     command: npm run build:netlify
+1:20:13 AM:     commandOrigin: config
+1:20:13 AM:     environment:
+1:20:13 AM:       - GEMINI_API_KEY
+1:20:13 AM:       - OPENROUTER_API_KEY
+1:20:13 AM:       - OPENROUTER_MODEL
+1:20:13 AM:       - SITE_URL
+1:20:13 AM:       - SUPABASE_ANON_KEY
+1:20:13 AM:       - SUPABASE_URL
+1:20:13 AM:       - VITE_SUPABASE_ANON_KEY
+1:20:13 AM:       - VITE_SUPABASE_URL
+1:20:13 AM:       - NODE_VERSION
+1:20:13 AM:     publish: /opt/build/repo/dist/client
+1:20:13 AM:     publishOrigin: config
+1:20:13 AM:   functions:
+1:20:13 AM:     "*":
+1:20:13 AM:       node_bundler: esbuild
+1:20:13 AM:     keep-alive:
+1:20:13 AM:       schedule: 0 8 * * *
+1:20:13 AM:   functionsDirectory: /opt/build/repo/netlify/functions
+1:20:13 AM:   redirects:
+1:20:13 AM:     - force: true
+1:20:13 AM:       from: /llms.txt
+1:20:13 AM:       status: 200
+1:20:13 AM:       to: /.netlify/functions/seo-feed?type=llms
+1:20:13 AM:     - force: true
+1:20:13 AM:       from: /llms-full.txt
+1:20:13 AM:       status: 200
+1:20:13 AM:       to: /.netlify/functions/seo-feed?type=llms
+1:20:13 AM:     - force: true
+1:20:13 AM:       from: /sitemap.xml
+1:20:13 AM:       status: 200
+1:20:13 AM:       to: /.netlify/functions/seo-feed?type=sitemap
+1:20:13 AM:     - force: true
+1:20:13 AM:       from: /robots.txt
+1:20:13 AM:       status: 200
+1:20:13 AM:       to: /.netlify/functions/seo-feed?type=robots
+1:20:13 AM:     - force: true
+1:20:13 AM:       from: /products-schema.json
+1:20:13 AM:       status: 200
+1:20:13 AM:       to: /.netlify/functions/seo-feed?type=schema
+1:20:13 AM:   redirectsOrigin: config
+1:20:14 AM: Failed during stage 'building site': Build script returned non-zero exit code: 2 (https://ntl.fyi/exit-code-2)
+1:20:14 AM: Build failed due to a user error: Build script returned non-zero exit code: 2
+1:20:14 AM: Failing build: Failed to build site
+1:20:14 AM: Finished processing build request in 37.201s
