@@ -292,6 +292,10 @@ export const Route = createRootRoute({
 			// dropship: the business's name, not "Store".
 			{ title: loaderData?.storeName ?? "Store" },
 			{ name: "description", content: LINK_PREVIEW.description },
+			{
+				name: "google-site-verification",
+				content: "Ckqy-s8zcgDJlJS3o3G3EMCyGOeqgbxSIzWywW_gK_Y",
+			},
 			// dropship: the link preview (src/custom/link-preview.ts).
 			{ property: "og:type", content: "website" },
 			{ property: "og:site_name", content: loaderData?.storeName ?? "Store" },
