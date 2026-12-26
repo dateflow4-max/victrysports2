@@ -1,5 +1,6 @@
 // whop-storefront-overlay: 2 (keep this line: whop-app-new reads it)
 import { createFileRoute } from "@tanstack/react-router";
+import { DEFAULT_SITE_URL } from "../custom/link-preview";
 import { SHOP } from "../custom/shop.config";
 import { tabTitle } from "../custom/store";
 import { loadShop } from "../shop/catalog.functions";
@@ -12,6 +13,10 @@ type CollectionSearch = {
 	cat?: "all" | "apparel" | "retro" | "footwear" | "gear";
 	q?: string;
 };
+
+const COLLECTION_TITLE = "All Football Jerseys, Kits & Boots | Victory Sports Hub UG";
+const COLLECTION_DESC =
+	"Browse authentic match jerseys, retro shirts, custom squad kits, football boots, and FIFA gear in Kampala with same-day delivery across Uganda.";
 
 export const Route = createFileRoute("/collections/$label")({
 	validateSearch: (search: Record<string, unknown>): CollectionSearch => {
@@ -27,7 +32,18 @@ export const Route = createFileRoute("/collections/$label")({
 		return { ...(cat ? { cat } : {}), ...(q ? { q } : {}) };
 	},
 	loader: () => loadShop(),
-	head: () => ({ meta: tabTitle(SHOP.products.title) }),
+	head: ({ params }) => ({
+		meta: [
+			...tabTitle(SHOP.products.title),
+			{ name: "description", content: COLLECTION_DESC },
+			{ property: "og:url", content: `${DEFAULT_SITE_URL}/collections/${params.label}` },
+			{ property: "og:title", content: COLLECTION_TITLE },
+			{ property: "og:description", content: COLLECTION_DESC },
+			{ name: "twitter:title", content: COLLECTION_TITLE },
+			{ name: "twitter:description", content: COLLECTION_DESC },
+		],
+		links: [{ rel: "canonical", href: `${DEFAULT_SITE_URL}/collections/${params.label}` }],
+	}),
 	component: CollectionPage,
 });
 

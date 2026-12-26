@@ -1,50 +1,22 @@
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
+import {
+	tryInstantLocalResponse,
+	type AgentAction,
+	type CatalogSnapshotItem,
+	type MascotExpression,
+} from "../assistant-local";
 import { useCartStore } from "../../lib/cart";
 import type { CustomLineSpec } from "../../lib/cart-migrate";
+import { checkoutSearchFor } from "../../lib/checkout/order";
+import { useWishlistStore } from "../../lib/wishlist";
 import { devCatalogItems, listAllCatalogPieces } from "../dev-catalog";
 import { listAllShoes } from "../footwear-catalog";
+import { loadStoreSettings } from "../store-settings";
 
-export type MascotExpression =
-	| "idle"
-	| "curious"
-	| "thinking"
-	| "talking"
-	| "happy"
-	| "excited";
+export type { MascotExpression };
 
-type RecommendedItem = {
-	id: string;
-	slug: string;
-	kind: "piece" | "shoe";
-	title: string;
-	priceUgx: number;
-	size: string;
-	category: string;
-	available: boolean;
-	customizable?: boolean;
-	image?: string | null;
-	subtitle?: string;
-};
-
-type AgentAction = {
-	type: "customize_jersey" | "add_to_bag" | "order_now";
-	itemId: string;
-	slug: string;
-	title: string;
-	kind: "piece" | "shoe";
-	image?: string | null;
-	unitPriceUgx: number;
-	quantity: number;
-	size: string;
-	shoeColorway?: string;
-	playerName?: string;
-	playerNumber?: string;
-	sleeveStyle?: string;
-	patchLabel?: string;
-	crestStyle?: string;
-	sponsorText?: string;
-};
+type RecommendedItem = CatalogSnapshotItem;
 
 type ChatMessage = {
 	id: string;
@@ -512,8 +484,33 @@ const MASCOT_STYLES = `
 .dc .vx-act-custom {
 	border: 1px solid var(--line, #cbd5e1);
 	background: var(--soft, #f8fafc);
-	color: var(--ink, #121212);
+	color: var(--ink, #121212) !important;
 	text-decoration: none;
+}
+.vx-util-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px;
+	margin-top: 2px;
+}
+.vx-util-btn {
+	height: 28px;
+	padding: 0 11px;
+	border-radius: 999px;
+	border: 1px solid var(--line, #cbd5e1);
+	background: #ffffff;
+	color: var(--ink, #121212);
+	font-size: 11px;
+	font-weight: 700;
+	cursor: pointer;
+	display: inline-flex;
+	align-items: center;
+	gap: 5px;
+	transition: background 0.15s ease, border-color 0.15s ease;
+}
+.vx-util-btn:hover {
+	background: #f1f5f9;
+	border-color: var(--accent, #2236ff);
 }
 
 .vx-foot {
@@ -757,7 +754,48 @@ function buildLiveCatalogSnapshot(): RecommendedItem[] {
 	return [...pieces, ...shoes];
 }
 
-function buildCartLineFromAgentAction(action: AgentAction): {
+type KitAgentAction = Extract<
+	AgentAction,
+	{ type: "customize_jersey" | "add_to_bag" | "order_now" }
+>;
+type SquadAgentAction = Extract<
+	AgentAction,
+	{ type: "team_squad_add" | "team_squad_order" }
+>;
+type WishlistAgentAction = Extract<AgentAction, { type: "save_wishlist" }>;
+type ItemAgentAction = KitAgentAction | SquadAgentAction | WishlistAgentAction;
+
+function isSquadAgentAction(action: AgentAction): action is SquadAgentAction {
+	return action.type === "team_squad_add" || action.type === "team_squad_order";
+}
+
+function isWishlistAgentAction(action: AgentAction): action is WishlistAgentAction {
+	return action.type === "save_wishlist";
+}
+
+function isKitAgentAction(action: AgentAction): action is KitAgentAction {
+	return (
+		action.type === "customize_jersey" ||
+		action.type === "add_to_bag" ||
+		action.type === "order_now"
+	);
+}
+
+function isItemAgentAction(action: AgentAction): action is ItemAgentAction {
+	return isKitAgentAction(action) || isSquadAgentAction(action) || isWishlistAgentAction(action);
+}
+
+function actionKeyOf(action: ItemAgentAction): string {
+	if (isSquadAgentAction(action)) {
+		return `${action.itemId}:squad:${action.quantity}:${action.teamName ?? ""}`;
+	}
+	if (isWishlistAgentAction(action)) {
+		return `${action.itemId}:wish:${action.size}`;
+	}
+	return `${action.itemId}:${action.playerName ?? ""}:${action.playerNumber ?? ""}:${action.size}`;
+}
+
+function buildCartLineFromAgentAction(action: ItemAgentAction): {
 	planId: string;
 	title: string;
 	detail: string;
@@ -768,6 +806,55 @@ function buildCartLineFromAgentAction(action: AgentAction): {
 	slug: string;
 	customSpec?: CustomLineSpec;
 } {
+	if (isSquadAgentAction(action)) {
+		const qty = Math.max(1, action.quantity || 1);
+		const planId = `agent-squad-${action.slug}-${Date.now().toString(36)}`;
+		const sleeveLabel = action.sleeveStyle || "Short Sleeve";
+		const crestLabel = action.crestStyle || "Official Crest";
+		const detailParts = [
+			action.teamName || "Squad Order",
+			`Qty ${qty}`,
+			action.sizeBreakdown || `${qty}x Assorted`,
+			sleeveLabel,
+			`Crest: ${crestLabel}`,
+			...(action.sponsorText ? [`Sponsor: ${action.sponsorText}`] : []),
+		];
+		return {
+			planId,
+			title: `${action.title} (Team Squad · ${qty} Kits)`,
+			quantity: qty,
+			size: action.sizeBreakdown || `${qty} Kits`,
+			unitPriceUgx: action.unitPriceUgx,
+			image: action.image ?? undefined,
+			slug: action.slug,
+			detail: detailParts.join(" · "),
+			customSpec: {
+				category: "team_kit",
+				modeLabel: "Vix Agent Squad Order",
+				teamName: action.teamName || "Squad Order",
+				sleeveStyle: sleeveLabel,
+				crestStyle: crestLabel,
+				sponsorText: action.sponsorText,
+				teamQuantity: qty,
+				notes: action.sizeBreakdown,
+			},
+		};
+	}
+
+	if (isWishlistAgentAction(action)) {
+		return {
+			planId: `dev-${action.slug}-0`,
+			title: action.title,
+			quantity: 1,
+			size: action.size || "L",
+			unitPriceUgx: action.unitPriceUgx,
+			image: action.image ?? undefined,
+			slug: action.slug,
+			detail: `Size ${action.size || "L"}`,
+		};
+	}
+
+	const qty = Math.max(1, action.quantity || 1);
 	const hasCustomPrint = Boolean(
 		action.playerName ||
 			action.playerNumber ||
@@ -776,7 +863,6 @@ function buildCartLineFromAgentAction(action: AgentAction): {
 			action.crestStyle ||
 			action.sponsorText,
 	);
-	const qty = Math.max(1, action.quantity || 1);
 
 	if (action.kind === "shoe") {
 		const planId = `agent-shoe-${action.slug}-${Date.now().toString(36)}`;
@@ -884,10 +970,16 @@ export function PixelMascot() {
 	const pathname = useRouterState({
 		select: (s) => (s.resolvedLocation ?? s.location).pathname,
 	});
+	const cartLines = useCartStore((s) => s.lines);
 	const addLine = useCartStore((s) => s.addLine);
+	const removeLine = useCartStore((s) => s.removeLine);
+	const clearCart = useCartStore((s) => s.clear);
 	const openCart = useCartStore((s) => s.openCart);
-	const cartCount = useCartStore((s) =>
-		s.lines.reduce((total, line) => total + line.quantity, 0),
+	const addWishlistItem = useWishlistStore((s) => s.addItem);
+	const cartCount = cartLines.reduce((total, line) => total + line.quantity, 0);
+	const cartTotalUgx = cartLines.reduce(
+		(total, line) => total + Math.round((line.shown?.units ?? 0) * line.quantity),
+		0,
 	);
 
 	const [open, setOpen] = useState(false);
@@ -904,7 +996,7 @@ export function PixelMascot() {
 		{
 			id: "welcome",
 			role: "assistant",
-			text: "Hey! I'm Vix at Victory Sports Hub UG. Tell me any custom name, number, size, or boots you want and I can customize kits, add to bag, or place your order right here.",
+			text: "Hey! I'm Vix at Victory Sports Hub UG. Ask me any store question, customize jerseys or squad orders, manage your bag, apply promos, or go straight to checkout.",
 		},
 	]);
 
@@ -914,10 +1006,9 @@ export function PixelMascot() {
 	const recognitionRef = useRef<{ stop: () => void } | null>(null);
 
 	const isVisible =
-		pathname === "/" ||
-		pathname.startsWith("/collections") ||
-		pathname.startsWith("/piece") ||
-		pathname.startsWith("/footwear");
+		!pathname.startsWith("/checkout") &&
+		!pathname.startsWith("/order-complete") &&
+		!pathname.startsWith("/admin");
 
 	useEffect(() => {
 		if (!open) return;
@@ -1084,7 +1175,92 @@ export function PixelMascot() {
 		}
 	};
 
-	const commitAgentAction = (action: AgentAction, goCheckout: boolean) => {
+	const goToCheckoutFromBag = () => {
+		const latestLines = useCartStore.getState().lines;
+		const checkout = checkoutSearchFor(latestLines);
+		if (!checkout) return;
+		setOpen(false);
+		void navigate({
+			to: "/checkout/$planId",
+			params: { planId: checkout.planId },
+			search: {
+				quantity: checkout.quantity,
+				items: checkout.items,
+			},
+		});
+	};
+
+	const executeUtilityAction = (action: Exclude<AgentAction, ItemAgentAction>) => {
+		if (action.type === "open_bag") {
+			setOpen(false);
+			openCart();
+			return;
+		}
+		if (action.type === "open_size_guide") {
+			if (typeof window !== "undefined") {
+				window.dispatchEvent(new Event("victory:open-size-guide"));
+			}
+			setOpen(false);
+			return;
+		}
+		if (action.type === "clear_bag") {
+			clearCart();
+			setExpression("happy");
+			return;
+		}
+		if (action.type === "remove_from_bag") {
+			const q = action.query.trim().toLowerCase();
+			if (q === "all" || q === "everything") {
+				clearCart();
+				return;
+			}
+			const current = useCartStore.getState().lines;
+			for (const line of current) {
+				const haystack = `${line.title} ${line.slug ?? ""} ${line.detail ?? ""}`.toLowerCase();
+				if (haystack.includes(q)) {
+					removeLine(line.planId);
+				}
+			}
+			return;
+		}
+		if (action.type === "apply_promo") {
+			if (typeof window !== "undefined") {
+				try {
+					window.localStorage.setItem("victory_welcome_promo", action.code);
+					window.dispatchEvent(new Event("victory:promo-applied"));
+				} catch {
+					// ignore storage quota
+				}
+			}
+			setExpression("excited");
+			return;
+		}
+		if (action.type === "go_checkout") {
+			goToCheckoutFromBag();
+			return;
+		}
+		if (action.type === "navigate") {
+			setOpen(false);
+			void navigate({ to: action.to as never });
+		}
+	};
+
+	const commitAgentAction = (action: ItemAgentAction, goCheckout: boolean) => {
+		if (action.type === "save_wishlist") {
+			addWishlistItem({
+				id: action.itemId,
+				slug: action.slug,
+				title: action.title,
+				price: Math.round(action.unitPriceUgx),
+				priceFormatted: `UGX ${Math.round(action.unitPriceUgx).toLocaleString("en-US")}`,
+				size: action.size || "L",
+				image: action.image || "/brand/logo.png",
+			});
+			setBookedIds((prev) => ({ ...prev, [actionKeyOf(action)]: true }));
+			setExpression("excited");
+			return;
+		}
+
 		const spec = buildCartLineFromAgentAction(action);
 		addLine({
 			planId: spec.planId,
@@ -1102,7 +1278,7 @@ export function PixelMascot() {
 		});
 		setBookedIds((prev) => ({
 			...prev,
-			[`${action.itemId}:${action.playerName ?? ""}:${action.playerNumber ?? ""}:${action.size}`]: true,
+			[actionKeyOf(action)]: true,
 		}));
 		setExpression("excited");
 
@@ -1129,21 +1305,100 @@ export function PixelMascot() {
 			.slice(-8)
 			.map((m) => ({ role: m.role, text: m.text }));
 
+		const catalogItems = buildLiveCatalogSnapshot();
+		const catalogMap = new Map(catalogItems.map((i) => [i.id, i]));
+		const liveSettings = loadStoreSettings();
+		const cartContext = {
+			cartCount,
+			cartTotalUgx,
+			cartLines: cartLines.map((l) => ({
+				title: l.title,
+				size: l.size || "Standard",
+				quantity: l.quantity,
+				unitPriceUgx: l.shown?.units ?? 0,
+				detail: l.detail,
+			})),
+		};
+
+		const applyAssistantPayload = (data: {
+			reply: string;
+			expression?: MascotExpression;
+			recommendations?: RecommendedItem[];
+			quickReplies?: string[];
+			agentActions?: AgentAction[];
+		}) => {
+			const actions = Array.isArray(data.agentActions) ? data.agentActions : [];
+			const recs = Array.isArray(data.recommendations) ? data.recommendations : [];
+			const quickReplies = Array.isArray(data.quickReplies) ? data.quickReplies : [];
+			const botMsgId = `b-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 5)}`;
+
+			setMessages((prev) => [
+				...prev,
+				{
+					id: botMsgId,
+					role: "assistant",
+					text: data.reply || "",
+					recommendations: recs,
+					quickReplies,
+					agentActions: actions,
+				},
+			]);
+			setExpression(data.expression || "talking");
+
+			if (actions.length > 0 || recs.length > 0) {
+				window.setTimeout(() => {
+					setRevealedRecIds((prev) => ({ ...prev, [botMsgId]: true }));
+				}, 220);
+			}
+
+			for (const action of actions) {
+				if (!isItemAgentAction(action)) {
+					executeUtilityAction(action);
+					continue;
+				}
+				if (action.type === "order_now" || action.type === "team_squad_order") {
+					commitAgentAction(action, true);
+					break;
+				}
+				if (
+					action.type === "add_to_bag" ||
+					action.type === "team_squad_add" ||
+					action.type === "save_wishlist"
+				) {
+					commitAgentAction(action, false);
+				}
+			}
+		};
+
+		// 0ms instant browser fast-path for greetings, FAQ, store info, size guide, navigation, bag actions & lookups
+		const instant = tryInstantLocalResponse(clean, catalogMap, liveSettings, cartContext, false);
+		if (instant) {
+			setMessages((prev) => [...prev, userMsg]);
+			setInput("");
+			applyAssistantPayload(instant);
+			return;
+		}
+
 		setMessages((prev) => [...prev, userMsg]);
 		setInput("");
 		setBusy(true);
 		setExpression("thinking");
 
+		const controller = new AbortController();
+		const timeoutId = window.setTimeout(() => controller.abort(), 8500);
+
 		try {
 			const response = await fetch("/api/assistant", {
 				method: "POST",
 				headers: { "Content-Type": "application/json" },
+				signal: controller.signal,
 				body: JSON.stringify({
 					message: clean,
 					history: nextHistory.slice(0, -1),
 					pathname,
-					cartCount,
-					catalogSnapshot: buildLiveCatalogSnapshot(),
+					...cartContext,
+					catalogSnapshot: catalogItems,
+					storeSettingsSnapshot: liveSettings,
 				}),
 			});
 			const data = (await response.json().catch(() => ({}))) as {
@@ -1156,6 +1411,11 @@ export function PixelMascot() {
 			};
 
 			if (!response.ok || !data.reply) {
+				const fallback = tryInstantLocalResponse(clean, catalogMap, liveSettings, cartContext, true);
+				if (fallback) {
+					applyAssistantPayload(fallback);
+					return;
+				}
 				const errText =
 					data.error || `Assistant unavailable (HTTP ${response.status}).`;
 				setMessages((prev) => [
@@ -1171,56 +1431,32 @@ export function PixelMascot() {
 				return;
 			}
 
-			const actions = Array.isArray(data.agentActions) ? data.agentActions : [];
-			const recs = Array.isArray(data.recommendations) ? data.recommendations : [];
-			const quickReplies = Array.isArray(data.quickReplies) ? data.quickReplies : [];
-			const botMsgId = `b-${Date.now().toString(36)}`;
-
-			setMessages((prev) => [
-				...prev,
-				{
-					id: botMsgId,
-					role: "assistant",
-					text: data.reply || "",
-					recommendations: recs,
-					quickReplies,
-					agentActions: actions,
-				},
-			]);
-			setExpression(data.expression || "talking");
-
-			// Reveal recommendation cards with a 650ms delay so text answer is read first
-			if (actions.length > 0 || recs.length > 0) {
-				window.setTimeout(() => {
-					setRevealedRecIds((prev) => ({ ...prev, [botMsgId]: true }));
-				}, 650);
+			applyAssistantPayload({
+				reply: data.reply,
+				expression: data.expression,
+				recommendations: data.recommendations,
+				quickReplies: data.quickReplies,
+				agentActions: data.agentActions,
+			});
+		} catch {
+			// If remote AI times out or is offline, serve local fallback cleanly so customer never gets stuck
+			const fallback = tryInstantLocalResponse(clean, catalogMap, liveSettings, cartContext, true);
+			if (fallback) {
+				applyAssistantPayload(fallback);
+			} else {
+				setMessages((prev) => [
+					...prev,
+					{
+						id: `err-${Date.now().toString(36)}`,
+						role: "assistant",
+						text: "Connection took too long. Try asking in a shorter line or tap a quick button below!",
+						error: true,
+					},
+				]);
+				setExpression("curious");
 			}
-
-			// Auto-execute direct order or bag actions triggered by the customer
-			for (const action of actions) {
-				if (action.type === "order_now") {
-					commitAgentAction(action, true);
-					break;
-				}
-				if (action.type === "add_to_bag") {
-					commitAgentAction(action, false);
-				}
-			}
-		} catch (err) {
-			setMessages((prev) => [
-				...prev,
-				{
-					id: `err-${Date.now().toString(36)}`,
-					role: "assistant",
-					text:
-						err instanceof Error
-							? err.message
-							: "Network error reaching assistant.",
-					error: true,
-				},
-			]);
-			setExpression("curious");
 		} finally {
+			window.clearTimeout(timeoutId);
 			setBusy(false);
 		}
 	};
@@ -1333,102 +1569,198 @@ export function PixelMascot() {
 										</div>
 									) : null}
 
-									{msg.agentActions && msg.agentActions.length > 0 ? (
-										revealedRecIds[msg.id] || msg.id === "welcome" ? (
-											<div className="vx-recs-wrap">
-												<span className="vx-recs-label">✦ Custom Kit Ready:</span>
-												<div className="vx-recs">
-													{msg.agentActions.map((act, idx) => {
-														const key = `${act.itemId}:${act.playerName ?? ""}:${act.playerNumber ?? ""}:${act.size}`;
-														const isAdded =
-															act.type === "add_to_bag" || Boolean(bookedIds[key]);
-														const totalUgx = act.unitPriceUgx * act.quantity;
-														return (
-															<div key={`${key}-${idx}`} className="vx-kit-card">
-																<div className="vx-kit-badge">
-																	{act.type === "order_now"
-																		? "Order Ready ✓"
-																		: act.type === "add_to_bag"
-																			? "Added to Bag ✓"
-																			: "Custom Kit Configured"}
-																</div>
-																<div className="vx-rec" style={{ padding: 0, border: 0 }}>
-																	<div className="vx-rec-img">
-																		{act.image ? (
-																			<img
-																				src={act.image}
-																				alt={act.title}
-																				referrerPolicy="no-referrer"
-																			/>
-																		) : (
-																			<span style={{ fontSize: 11, color: "var(--muted)" }}>Kit</span>
-																		)}
-																	</div>
-																	<div className="vx-rec-info">
-																		<div className="vx-rec-title">{act.title}</div>
-																		<div className="vx-rec-meta">
-																			<span className="vx-rec-price">
-																				UGX {Math.round(totalUgx).toLocaleString("en-US")}
-																			</span>
-																			<span>· Qty {act.quantity}</span>
-																			<span>· Size {act.size}</span>
+									{msg.agentActions && msg.agentActions.length > 0 ? (() => {
+										const itemActions = msg.agentActions.filter(isItemAgentAction);
+										const utilActions = msg.agentActions.filter(
+											(a): a is Exclude<AgentAction, ItemAgentAction> => !isItemAgentAction(a),
+										);
+										return (
+											<>
+												{utilActions.length > 0 ? (
+													<div className="vx-util-actions">
+														{utilActions.map((u, idx) => {
+															const label =
+																u.type === "open_bag"
+																	? "Open Bag"
+																	: u.type === "open_size_guide"
+																		? "Open Size Guide"
+																		: u.type === "go_checkout"
+																			? "Go to Checkout →"
+																			: u.type === "clear_bag"
+																				? "Bag Cleared ✓"
+																				: u.type === "remove_from_bag"
+																					? `Removed ${u.query}`
+																					: u.type === "apply_promo"
+																						? `Promo ${u.code} Applied ✓`
+																						: u.type === "navigate"
+																							? u.label || `Go to ${u.to} ↗`
+																							: "Done ✓";
+															return (
+																<button
+																	key={`${u.type}-${idx}`}
+																	type="button"
+																	className="vx-util-btn"
+																	onClick={() => executeUtilityAction(u)}
+																>
+																	{label}
+																</button>
+															);
+														})}
+													</div>
+												) : null}
+
+												{itemActions.length > 0 ? (
+													revealedRecIds[msg.id] || msg.id === "welcome" ? (
+														<div className="vx-recs-wrap">
+															<span className="vx-recs-label">✦ Ready in Storefront:</span>
+															<div className="vx-recs">
+																{itemActions.map((act, idx) => {
+																	const key = actionKeyOf(act);
+																	const squadAct: SquadAgentAction | null = isSquadAgentAction(act)
+																		? act
+																		: null;
+																	const wishAct: WishlistAgentAction | null = isWishlistAgentAction(act)
+																		? act
+																		: null;
+																	const kitAct: KitAgentAction | null = isKitAgentAction(act)
+																		? act
+																		: null;
+																	const isAdded =
+																		act.type === "add_to_bag" ||
+																		act.type === "team_squad_add" ||
+																		act.type === "save_wishlist" ||
+																		Boolean(bookedIds[key]);
+																	const qty = squadAct
+																		? squadAct.quantity
+																		: kitAct
+																			? kitAct.quantity
+																			: 1;
+																	const totalUgx = act.unitPriceUgx * qty;
+																	const canOpenStudio = Boolean(
+																		squadAct || (kitAct && kitAct.kind === "piece"),
+																	);
+																	return (
+																		<div key={`${key}-${idx}`} className="vx-kit-card">
+																			<div className="vx-kit-badge">
+																				{act.type === "order_now" ||
+																				act.type === "team_squad_order"
+																					? "Order Ready ✓"
+																					: act.type === "add_to_bag" ||
+																						  act.type === "team_squad_add"
+																						? "Added to Bag ✓"
+																						: wishAct
+																							? "Saved to Wishlist ♥"
+																							: "Custom Kit Configured"}
+																			</div>
+																			<div className="vx-rec" style={{ padding: 0, border: 0 }}>
+																				<div className="vx-rec-img">
+																					{act.image ? (
+																						<img
+																							src={act.image}
+																							alt={act.title}
+																							referrerPolicy="no-referrer"
+																						/>
+																					) : (
+																						<span style={{ fontSize: 11, color: "var(--muted)" }}>Kit</span>
+																					)}
+																				</div>
+																				<div className="vx-rec-info">
+																					<div className="vx-rec-title">{act.title}</div>
+																					<div className="vx-rec-meta">
+																						<span className="vx-rec-price">
+																							UGX {Math.round(totalUgx).toLocaleString("en-US")}
+																						</span>
+																						{!wishAct ? <span>· Qty {qty}</span> : null}
+																						<span>
+																							·{" "}
+																							{squadAct
+																								? squadAct.sizeBreakdown || `${squadAct.quantity} Kits`
+																								: wishAct
+																									? `Size ${wishAct.size}`
+																									: `Size ${kitAct?.size || "L"}`}
+																						</span>
+																					</div>
+																					{squadAct ? (
+																						<div className="vx-kit-specs">
+																							{squadAct.teamName ? (
+																								<span>
+																									Squad: <strong>{squadAct.teamName}</strong>
+																								</span>
+																							) : null}
+																							{squadAct.sleeveStyle ? <span>· {squadAct.sleeveStyle}</span> : null}
+																							{squadAct.crestStyle ? <span>· {squadAct.crestStyle}</span> : null}
+																							{squadAct.sponsorText ? <span>· Sponsor: {squadAct.sponsorText}</span> : null}
+																						</div>
+																					) : kitAct ? (
+																						<div className="vx-kit-specs">
+																							{kitAct.playerName || kitAct.playerNumber ? (
+																								<span>
+																									Back: <strong>{kitAct.playerName || "VICTORY"} #{kitAct.playerNumber || "10"}</strong>
+																								</span>
+																							) : null}
+																							{kitAct.sleeveStyle ? <span>· {kitAct.sleeveStyle}</span> : null}
+																							{kitAct.patchLabel ? <span>· {kitAct.patchLabel}</span> : null}
+																							{kitAct.crestStyle ? <span>· {kitAct.crestStyle}</span> : null}
+																							{kitAct.sponsorText ? <span>· Sponsor: {kitAct.sponsorText}</span> : null}
+																							{kitAct.shoeColorway ? <span>· {kitAct.shoeColorway}</span> : null}
+																						</div>
+																					) : null}
+																				</div>
+																			</div>
+																			<div className="vx-rec-actions">
+																				<button
+																					type="button"
+																					className={`vx-act-bag${isAdded ? " is-added" : ""}`}
+																					onClick={() => {
+																						if (wishAct) {
+																							setOpen(false);
+																							void navigate({ to: "/wishlist" });
+																						} else if (isAdded) {
+																							setOpen(false);
+																							openCart();
+																						} else {
+																							commitAgentAction(act, false);
+																						}
+																					}}
+																				>
+																					{wishAct
+																						? "View Wishlist ♥"
+																						: isAdded
+																							? "In Bag · View ✓"
+																							: squadAct
+																								? "Add Squad to Bag"
+																								: "Add Kit to Bag"}
+																				</button>
+																				<button
+																					type="button"
+																					className="vx-act-order"
+																					onClick={() => commitAgentAction(act, true)}
+																				>
+																					Order Now →
+																				</button>
+																				{canOpenStudio ? (
+																					<Link
+																						to="/customize"
+																						search={{ piece: act.slug }}
+																						className="vx-act-custom"
+																						onClick={() => setOpen(false)}
+																					>
+																						Open Studio
+																					</Link>
+																				) : null}
+																			</div>
 																		</div>
-																		<div className="vx-kit-specs">
-																			{act.playerName || act.playerNumber ? (
-																				<span>
-																					Back: <strong>{act.playerName || "VICTORY"} #{act.playerNumber || "10"}</strong>
-																				</span>
-																			) : null}
-																			{act.sleeveStyle ? <span>· {act.sleeveStyle}</span> : null}
-																			{act.patchLabel ? <span>· {act.patchLabel}</span> : null}
-																			{act.crestStyle ? <span>· {act.crestStyle}</span> : null}
-																			{act.sponsorText ? <span>· Sponsor: {act.sponsorText}</span> : null}
-																			{act.shoeColorway ? <span>· {act.shoeColorway}</span> : null}
-																		</div>
-																	</div>
-																</div>
-																<div className="vx-rec-actions">
-																	<button
-																		type="button"
-																		className={`vx-act-bag${isAdded ? " is-added" : ""}`}
-																		onClick={() => {
-																			if (isAdded) {
-																				setOpen(false);
-																				openCart();
-																			} else {
-																				commitAgentAction(act, false);
-																			}
-																		}}
-																	>
-																		{isAdded ? "In Bag · View ✓" : "Add Kit to Bag"}
-																	</button>
-																	<button
-																		type="button"
-																		className="vx-act-order"
-																		onClick={() => commitAgentAction(act, true)}
-																	>
-																		Order Now →
-																	</button>
-																	{act.kind === "piece" ? (
-																		<Link
-																			to="/customize"
-																			search={{ piece: act.slug }}
-																			className="vx-act-custom"
-																			onClick={() => setOpen(false)}
-																		>
-																			Open Studio
-																		</Link>
-																	) : null}
-																</div>
+																	);
+																})}
 															</div>
-														);
-													})}
-												</div>
-											</div>
-										) : (
-											<div className="vx-rec-loading">✦ Preparing your custom kit preview...</div>
-										)
-									) : null}
+														</div>
+													) : (
+														<div className="vx-rec-loading">✦ Preparing your storefront action...</div>
+													)
+												) : null}
+											</>
+										);
+									})() : null}
 
 									{msg.recommendations && msg.recommendations.length > 0 ? (
 										revealedRecIds[msg.id] || msg.id === "welcome" ? (

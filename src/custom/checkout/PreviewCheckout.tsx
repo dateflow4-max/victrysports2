@@ -379,6 +379,24 @@ export function PreviewCheckout() {
 		void trackStoreMetric("checkouts");
 	}, []);
 
+	// Sync promo code applied via Vix AI or signup modal
+	useEffect(() => {
+		if (typeof window === "undefined") return;
+		const syncPromo = () => {
+			try {
+				const savedCode = window.localStorage.getItem("victory_welcome_promo")?.trim().toUpperCase();
+				if (savedCode && resolveActivePromo(settings, savedCode)) {
+					setAppliedPromoCode((cur) => cur || savedCode);
+				}
+			} catch {
+				// ignore storage errors
+			}
+		};
+		syncPromo();
+		window.addEventListener("victory:promo-applied", syncPromo);
+		return () => window.removeEventListener("victory:promo-applied", syncPromo);
+	}, [settings]);
+
 	// Lock scroll + Escape closes modal
 	useEffect(() => {
 		if ((!modalOpen && !openingLoader) || typeof document === "undefined") return;
@@ -587,6 +605,16 @@ export function PreviewCheckout() {
 
 		const saved = await submitCustomOrder(order);
 		clearCart();
+		if (typeof window !== "undefined") {
+			try {
+				window.localStorage.setItem(
+					"victory_pending_review",
+					JSON.stringify({ orderId: saved.id, orderedAt: Date.now() }),
+				);
+			} catch {
+				// ignore storage quota
+			}
+		}
 		setSubmitting(false);
 		setModalOpen(false);
 		setConfirmedState({ order: saved, waMessage, waUrl });
@@ -620,7 +648,26 @@ export function PreviewCheckout() {
 					</p>
 
 					<div style={{ display: "flex", gap: 10, flexWrap: "wrap" }}>
-						<a href={waUrl} target="_blank" rel="noopener noreferrer" className="pc-wa-btn">
+						<a
+							href={waUrl}
+							target="_blank"
+							rel="noopener noreferrer"
+							className="pc-wa-btn"
+							onClick={() => {
+								try {
+									window.localStorage.setItem(
+										"victory_pending_review",
+										JSON.stringify({
+											orderId: confirmedOrder.id,
+											orderedAt: Date.now(),
+											sentOnWhatsAppAt: Date.now(),
+										}),
+									);
+								} catch {
+									// ignore
+								}
+							}}
+						>
 							Open WhatsApp &amp; Send Order →
 						</a>
 						<button

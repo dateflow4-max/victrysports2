@@ -17,12 +17,35 @@ export type SeoProduct = {
 	updatedAt?: string;
 };
 
-const DEFAULT_SITE_URL = "https://victorysports.netlify.app";
+const DEFAULT_SITE_URL = "https://victorysportshub.store";
+
+function normalizeSiteOrigin(raw?: string | null): string | null {
+	const candidate = (raw ?? "").trim().replace(/\/+$/, "");
+	if (!candidate) return null;
+	const withProto = /^https?:\/\//i.test(candidate) ? candidate : `https://${candidate}`;
+	try {
+		const parsed = new URL(withProto);
+		const host = parsed.hostname.toLowerCase();
+		if (
+			host === "localhost" ||
+			host === "127.0.0.1" ||
+			host === "0.0.0.0" ||
+			host.endsWith(".netlify.app") ||
+			host.endsWith(".netlify.live") ||
+			host === "victorysportshub.store" ||
+			host === "www.victorysportshub.store"
+		) {
+			return DEFAULT_SITE_URL;
+		}
+		return `https://${parsed.host}`;
+	} catch {
+		return null;
+	}
+}
 
 export function getSiteUrl(): string {
 	const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-	const raw = (process.env.SITE_URL || metaEnv?.SITE_URL || DEFAULT_SITE_URL).trim();
-	return raw.replace(/\/+$/, "");
+	return normalizeSiteOrigin(process.env.SITE_URL || metaEnv?.SITE_URL) || DEFAULT_SITE_URL;
 }
 
 function escapeXml(value: string): string {
@@ -251,12 +274,18 @@ export async function buildLlmsTxt(siteUrl = getSiteUrl()): Promise<string> {
 	return lines.join("\n");
 }
 
+function safeLastMod(rawDate: string | undefined, fallbackDate: string): string {
+	const candidate = (rawDate || "").slice(0, 10);
+	return /^\d{4}-\d{2}-\d{2}$/.test(candidate) ? candidate : fallbackDate;
+}
+
 export async function buildSitemapXml(siteUrl = getSiteUrl()): Promise<string> {
+	const base = siteUrl.replace(/\/+$/, "");
 	const { products, updatedAt } = await fetchLiveSeoProducts();
-	const today = updatedAt.slice(0, 10);
+	const today = safeLastMod(updatedAt, new Date().toISOString().slice(0, 10));
 
 	const staticRoutes = [
-		{ path: "", priority: "1.0", changefreq: "daily" },
+		{ path: "/", priority: "1.0", changefreq: "daily" },
 		{ path: "/collections/all", priority: "0.9", changefreq: "daily" },
 		{ path: "/collections/jersey", priority: "0.9", changefreq: "daily" },
 		{ path: "/collections/outerwear", priority: "0.7", changefreq: "weekly" },
@@ -267,35 +296,43 @@ export async function buildSitemapXml(siteUrl = getSiteUrl()): Promise<string> {
 		{ path: "/collections/gear", priority: "0.8", changefreq: "weekly" },
 		{ path: "/footwear", priority: "0.9", changefreq: "daily" },
 		{ path: "/customize", priority: "0.9", changefreq: "weekly" },
-		{ path: "/customize?mode=team", priority: "0.9", changefreq: "weekly" },
 		{ path: "/gallery", priority: "0.7", changefreq: "weekly" },
 		{ path: "/pages/about-us", priority: "0.6", changefreq: "monthly" },
 		{ path: "/pages/contact", priority: "0.7", changefreq: "monthly" },
-		{ path: "/track", priority: "0.5", changefreq: "monthly" },
 		{ path: "/policies/refund-policy", priority: "0.4", changefreq: "monthly" },
 		{ path: "/policies/shipping-policy", priority: "0.4", changefreq: "monthly" },
 		{ path: "/policies/terms-of-service", priority: "0.4", changefreq: "monthly" },
 		{ path: "/policies/privacy-policy", priority: "0.4", changefreq: "monthly" },
 	];
 
-	const urls = [
-		...staticRoutes.map(
-			(r) => `  <url>
-    <loc>${escapeXml(`${siteUrl}${r.path}`)}</loc>
-    <lastmod>${today}</lastmod>
-    <changefreq>${r.changefreq}</changefreq>
-    <priority>${r.priority}</priority>
-  </url>`,
-		),
-		...products.map(
-			(p) => `  <url>
-    <loc>${escapeXml(`${siteUrl}/piece/${p.slug}`)}</loc>
-    <lastmod>${(p.updatedAt || updatedAt).slice(0, 10)}</lastmod>
-    <changefreq>daily</changefreq>
-    <priority>${p.available ? "0.85" : "0.5"}</priority>
-  </url>`,
-		),
-	];
+	const seen = new Set<string>();
+	const urls: string[] = [];
+
+	const pushEntry = (loc: string, lastmod: string, changefreq: string, priority: string) => {
+		if (seen.has(loc)) return;
+		seen.add(loc);
+		urls.push(`  <url>
+    <loc>${escapeXml(loc)}</loc>
+    <lastmod>${lastmod}</lastmod>
+    <changefreq>${changefreq}</changefreq>
+    <priority>${priority}</priority>
+  </url>`);
+	};
+
+	for (const r of staticRoutes) {
+		const loc = r.path === "/" ? `${base}/` : `${base}${r.path}`;
+		pushEntry(loc, today, r.changefreq, r.priority);
+	}
+
+	for (const p of products) {
+		const cleanSlug = encodeURIComponent(p.slug).replace(/%2F/gi, "/");
+		pushEntry(
+			`${base}/piece/${cleanSlug}`,
+			safeLastMod(p.updatedAt, today),
+			"daily",
+			p.available ? "0.85" : "0.5",
+		);
+	}
 
 	return `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.join("\n")}\n</urlset>\n`;
 }
@@ -343,9 +380,37 @@ export async function buildProductsSchemaJson(siteUrl = getSiteUrl()): Promise<R
 		"@context": "https://schema.org",
 		"@graph": [
 			{
-				"@type": "SportingGoodsStore",
+				"@type": "WebSite",
+				"@id": `${siteUrl}/#website`,
+				url: `${siteUrl}/`,
 				name: "Victory Sports Hub UG",
-				url: siteUrl,
+				alternateName: ["Victory Sports Hub", "VictorySportsHub"],
+				inLanguage: "en-UG",
+				publisher: { "@id": `${siteUrl}/#organization` },
+				potentialAction: {
+					"@type": "SearchAction",
+					target: {
+						"@type": "EntryPoint",
+						urlTemplate: `${siteUrl}/collections/all?q={search_term_string}`,
+					},
+					"query-input": "required name=search_term_string",
+				},
+			},
+			{
+				"@type": "SportingGoodsStore",
+				"@id": `${siteUrl}/#organization`,
+				name: "Victory Sports Hub UG",
+				url: `${siteUrl}/`,
+				image: `${siteUrl}/brand/og.jpg?v=3`,
+				logo: {
+					"@type": "ImageObject",
+					"@id": `${siteUrl}/#logo`,
+					url: `${siteUrl}/brand/icon-1024.png?v=3`,
+					contentUrl: `${siteUrl}/brand/icon-1024.png?v=3`,
+					width: 1024,
+					height: 1024,
+					caption: "Victory Sports Hub UG Logo",
+				},
 				telephone: "+256 744 899208",
 				email: "dateflow2.0@gmail.com",
 				priceRange: "UGX 60000 - 350000",
@@ -361,6 +426,7 @@ export async function buildProductsSchemaJson(siteUrl = getSiteUrl()): Promise<R
 					latitude: 0.31628,
 					longitude: 32.58219,
 				},
+				hasMap: "https://maps.google.com/?q=Arua+Park+Plaza+Kampala",
 				areaServed: [
 					"Kampala",
 					"Wakiso",
@@ -370,6 +436,13 @@ export async function buildProductsSchemaJson(siteUrl = getSiteUrl()): Promise<R
 					"Kololo",
 					"Makerere",
 					"Uganda",
+				],
+				knowsAbout: [
+					"Authentic Football Jerseys",
+					"Custom Jersey Name and Number Printing",
+					"Bulk Team Kits for Clubs and Schools",
+					"Football Cleats and Turf Boots",
+					"Same-Day Sports Gear Delivery in Kampala",
 				],
 				paymentAccepted: "Cash, MTN Mobile Money, Airtel Money, Visa, Mastercard",
 				openingHoursSpecification: [
@@ -401,6 +474,7 @@ export async function buildProductsSchemaJson(siteUrl = getSiteUrl()): Promise<R
 						: "https://schema.org/OutOfStock",
 					url: `${siteUrl}/piece/${p.slug}`,
 					seller: {
+						"@id": `${siteUrl}/#organization`,
 						"@type": "Organization",
 						name: "Victory Sports Hub UG",
 					},

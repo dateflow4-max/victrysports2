@@ -80,7 +80,7 @@ export const SHOP_STYLES = `${FONT_FACES}
 .m-burger.is-open .b3 { transform: translateY(-5px) rotate(-45deg); }
 .m-brand { justify-self: center; font-size: 23px; font-weight: 400; letter-spacing: .04em; white-space: nowrap; }
 .m-lockup { display: inline-flex; align-items: center; gap: .45em; }
-.m-mark { width: 1.3em; height: 1.3em; flex: none; }
+.m-mark { width: 34px; height: 34px; flex: none; }
 .m-actions { justify-self: end; display: flex; align-items: center; gap: 2px; }
 .m-icon { display: inline-flex; align-items: center; justify-content: center; width: 44px; height: 44px; padding: 0; border: 0; background: transparent; }
 .m-icon:hover { color: var(--muted); }
@@ -126,6 +126,10 @@ export const SHOP_STYLES = `${FONT_FACES}
 		justify-self: auto;
 		display: flex;
 		align-items: center;
+	}
+	.m-mark {
+		width: 48px !important;
+		height: 48px !important;
 	}
 	.m-brand-text {
 		display: none !important;
@@ -401,11 +405,14 @@ export const SHOP_STYLES = `${FONT_FACES}
 /* The phone menu's links start under the menu's X, 37px in. */
 .m-mobile-nav { padding-left: calc(var(--pad) + 20px); }
 .m-nav, .m-mobile-nav { font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-weight: 500; font-stretch: 112%; gap: 6px 22px; }
-.m-nav a:hover { color: var(--accent); }
+.m-nav a:hover, .m-nav-btn:hover { color: var(--accent); }
+.m-nav-btn { position: relative; border: 0; background: transparent; padding: 4px 0; text-transform: inherit; letter-spacing: inherit; font-size: inherit; font-weight: inherit; font-stretch: inherit; white-space: nowrap; flex-shrink: 0; transition: color .25s cubic-bezier(.16, 1, .3, 1); }
+.m-mobile-nav .m-nav-btn { text-align: left; padding: 12px 0; font-size: 16px; border-bottom: 1px solid var(--soft); width: 100%; transform: translateY(-6px); opacity: 0; transition: transform .32s cubic-bezier(.16, 1, .3, 1), opacity .28s ease, color .2s; }
+.m-mobile-wrap.is-open .m-mobile-nav .m-nav-btn { transform: translateY(0); opacity: 1; }
 .dc .m-brand { color: #121212; font-size: 15px; letter-spacing: 0; }
 .m-lockup { gap: 9px; }
 .m-lockup > span { font-family: var(--display); font-weight: 400; line-height: .86; letter-spacing: -.01em; white-space: pre-line; text-align: left; color: #121212; }
-.m-mark { width: 30px; height: 30px; }
+.m-mark { width: 40px; height: 40px; }
 .dc .m-hbtn-wish,
 .dc .m-hbtn-bag {
 	display: inline-flex;
@@ -457,7 +464,7 @@ export const SHOP_STYLES = `${FONT_FACES}
 .m-one { font-size: 13px; color: var(--muted); }
 .m-foot { border-top: 1px solid var(--line); gap: 28px; padding-block: 40px 28px; }
 .m-foot-links { display: flex; flex-wrap: wrap; gap: 10px 24px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; font-stretch: 112%; }
-.m-foot-links a:hover { color: var(--accent); }
+.m-foot-links a:hover, .m-foot-links button:hover { color: var(--accent); cursor: pointer; }
 .m-signup { background: var(--accent); color: var(--accent-ink); }
 .m-signup .m-btn-light { background: var(--ink); border-color: var(--ink); color: var(--color-accent-fg) !important; }
 .m-signup .m-btn-light:hover { background: var(--color-accent-fg); border-color: var(--color-accent-fg); color: var(--ink) !important; }
@@ -466,7 +473,8 @@ export const SHOP_STYLES = `${FONT_FACES}
 .m-signup input::placeholder { color: var(--color-on-accent-75); }
 .m-review { border-radius: 14px; }
 .m-review footer { border-top-color: var(--line); }
-@media (max-width: 1080px) { .dc .m-brand { font-size: 12px; } .m-mark { width: 24px; height: 24px; } .m-menu-btn { margin-left: 5px; } }
+@media (max-width: 1080px) { .dc .m-brand { font-size: 12px; } .m-mark { width: 44px; height: 44px; } .m-menu-btn { margin-left: 5px; } }
+@media (max-width: 640px) { .m-mark { width: 48px !important; height: 48px !important; } }
 
 /* A piece's Back (ui/Back.tsx): plain, in the body face. Its arrow and gap
    take 16px, so on the rack the arrow keeps the page's edge and the word

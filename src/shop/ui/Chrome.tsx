@@ -9,6 +9,7 @@ import { listAllShoes } from "../footwear-catalog";
 import { useStoreSettings } from "../store-settings";
 import { logVisitorEvent } from "../supabase-store";
 import { SignupModal } from "./SignupModal";
+import { SizeGuideModal } from "./SizeGuideModal";
 
 // The storefront's announcement bar, header and footer. Nothing here links
 // to /admin: the owner reaches it by its address.
@@ -143,18 +144,16 @@ export function Lockup(props: { name: string }) {
 	const { lowercase } = STORE_CONFIG.logo;
 	const name = lowercase ? props.name.toLowerCase() : props.name;
 	return (
-		<span className="m-lockup" style={{ display: "inline-flex", alignItems: "center", gap: 8 }}>
+		<span className="m-lockup" style={{ display: "inline-flex", alignItems: "center", gap: 9 }}>
 			<img
 				src="/brand/logo.png"
-				alt="Victory Sports Hub Logo"
+				alt="Victory Sports Hub UG Logo"
 				className="m-mark"
 				style={{
-					width: 32,
-					height: 32,
 					borderRadius: "50%",
 					objectFit: "cover",
-					border: "1.5px solid rgba(0, 255, 102, 0.45)",
-					boxShadow: "0 0 10px rgba(0, 255, 102, 0.35)",
+					border: "2px solid rgba(16, 185, 129, 0.55)",
+					boxShadow: "0 2px 10px rgba(34, 54, 255, 0.2), 0 0 0 2px rgba(255, 255, 255, 0.85)",
 					flexShrink: 0,
 				}}
 			/>
@@ -175,7 +174,7 @@ function MenuIcon(props: { open: boolean }) {
 	);
 }
 
-function NavLinks(props: { onPick?: () => void }) {
+function NavLinks(props: { onPick?: () => void; onOpenSizeGuide?: () => void }) {
 	return (
 		<>
 			{SHOP.nav.map((link) =>
@@ -193,6 +192,19 @@ function NavLinks(props: { onPick?: () => void }) {
 					</Link>
 				),
 			)}
+			<Link to="/track" onClick={props.onPick}>
+				<span>Track Order</span>
+			</Link>
+			<button
+				type="button"
+				className="m-nav-btn"
+				onClick={() => {
+					props.onPick?.();
+					props.onOpenSizeGuide?.();
+				}}
+			>
+				<span>Size Guide</span>
+			</button>
 		</>
 	);
 }
@@ -204,14 +216,20 @@ export function ShopHeader(props: {
 }) {
 	const [menu, setMenu] = useState(false);
 	const [signupOpen, setSignupOpen] = useState(false);
+	const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
 	const mobileWrapRef = useRef<HTMLDivElement>(null);
 	const wishlistCount = useWishlistStore((state) => state.items.length);
 	useScrollFade();
 
 	useEffect(() => {
 		const handleOpen = () => setSignupOpen(true);
+		const handleSizeGuide = () => setSizeGuideOpen(true);
 		window.addEventListener("victory:open-signup", handleOpen);
-		return () => window.removeEventListener("victory:open-signup", handleOpen);
+		window.addEventListener("victory:open-size-guide", handleSizeGuide);
+		return () => {
+			window.removeEventListener("victory:open-signup", handleOpen);
+			window.removeEventListener("victory:open-size-guide", handleSizeGuide);
+		};
 	}, []);
 
 	useEffect(() => {
@@ -230,7 +248,7 @@ export function ShopHeader(props: {
 						<MenuIcon open={menu} />
 					</button>
 					<nav className="m-nav" aria-label="Shop">
-						<NavLinks />
+						<NavLinks onOpenSizeGuide={() => setSizeGuideOpen(true)} />
 					</nav>
 					<Link to="/" className="m-brand" aria-label={`${props.storeName} home`} onClick={() => setMenu(false)}>
 						<Lockup name={props.storeName} />
@@ -271,12 +289,16 @@ export function ShopHeader(props: {
 				>
 					<div className="m-mobile-inner">
 						<nav className="m-mobile-nav" aria-label="Shop">
-							<NavLinks onPick={() => setMenu(false)} />
+							<NavLinks
+								onPick={() => setMenu(false)}
+								onOpenSizeGuide={() => setSizeGuideOpen(true)}
+							/>
 						</nav>
 					</div>
 				</div>
 			</header>
 			<SignupModal open={signupOpen} onClose={() => setSignupOpen(false)} />
+			<SizeGuideModal open={sizeGuideOpen} onClose={() => setSizeGuideOpen(false)} />
 		</>
 	);
 }
@@ -302,6 +324,20 @@ export function ShopFooter(props: {
 				<Link to="/footwear">Footwear</Link>
 				<Link to="/gallery">Gallery</Link>
 				<Link to="/track">Track your order</Link>
+				<button
+					type="button"
+					onClick={() => window.dispatchEvent(new Event("victory:open-size-guide"))}
+					style={{
+						background: "none",
+						border: "none",
+						padding: 0,
+						font: "inherit",
+						letterSpacing: "inherit",
+						textTransform: "inherit",
+					}}
+				>
+					Size Guide
+				</button>
 				<a href="/policies/shipping-policy">Shipping</a>
 				<a href="/policies/refund-policy">Returns</a>
 				<Link to="/pages/about-us">About</Link>
@@ -453,7 +489,17 @@ export function MobileBottomNav(props: { cartCount: number; onCartOpen: () => vo
 								<Link to="/wishlist" onClick={() => setSheet("none")}>
 									Saved Wishlist
 								</Link>
-								<div style={{ display: "flex", gap: 14, paddingTop: 10, fontSize: 13, color: "var(--muted)" }}>
+								<div style={{ display: "flex", flexWrap: "wrap", gap: 14, paddingTop: 10, fontSize: 13, color: "var(--muted)" }}>
+									<button
+										type="button"
+										style={{ border: 0, background: "none", padding: 0, fontWeight: 700, color: "var(--accent)", font: "inherit" }}
+										onClick={() => {
+											setSheet("none");
+											window.dispatchEvent(new Event("victory:open-size-guide"));
+										}}
+									>
+										Size Guide
+									</button>
 									<Link to="/track" style={{ border: 0, padding: 0, fontWeight: 500 }} onClick={() => setSheet("none")}>
 										Track Order
 									</Link>

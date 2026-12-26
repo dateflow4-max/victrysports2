@@ -105,6 +105,20 @@ export async function parseImageToInlinePart(
 	}
 }
 
+async function withTimeout<T>(promise: Promise<T>, ms: number, label: string): Promise<T> {
+	let timer: ReturnType<typeof setTimeout> | undefined;
+	try {
+		return await Promise.race([
+			promise,
+			new Promise<never>((_, reject) => {
+				timer = setTimeout(() => reject(new Error(`${label} timed out after ${ms}ms`)), ms);
+			}),
+		]);
+	} finally {
+		if (timer) clearTimeout(timer);
+	}
+}
+
 async function callGemini(req: AiTextRequest, apiKey: string): Promise<string> {
 	const ai = new GoogleGenAI({
 		apiKey,
@@ -125,24 +139,28 @@ async function callGemini(req: AiTextRequest, apiKey: string): Promise<string> {
 			]
 		: req.prompt;
 
-	const interaction = await ai.interactions.create({
-		model: "gemini-helium",
-		input,
-		system_instruction: req.systemInstruction,
-		store: false,
-		generation_config: {
-			thinking_level: req.thinkingLevel ?? "low",
-		},
-		...(req.jsonSchema
-			? {
-					response_format: {
-						type: "text" as const,
-						mime_type: "application/json" as const,
-						schema: req.jsonSchema,
-					},
-				}
-			: {}),
-	});
+	const interaction = await withTimeout(
+		ai.interactions.create({
+			model: "gemini-helium",
+			input,
+			system_instruction: req.systemInstruction,
+			store: false,
+			generation_config: {
+				thinking_level: req.thinkingLevel ?? "minimal",
+			},
+			...(req.jsonSchema
+				? {
+						response_format: {
+							type: "text" as const,
+							mime_type: "application/json" as const,
+							schema: req.jsonSchema,
+						},
+					}
+				: {}),
+		}),
+		5800,
+		"Gemini",
+	);
 
 	const text = extractTextFromInteraction(interaction);
 	if (!text) {
@@ -168,7 +186,7 @@ function pickFreeOpenRouterModel(): string {
 
 async function callOpenRouter(req: AiTextRequest, apiKey: string): Promise<string> {
 	const model = pickFreeOpenRouterModel();
-	const siteUrl = readServerEnv("SITE_URL") || "https://victorysports.netlify.app";
+	const siteUrl = readServerEnv("SITE_URL") || "https://victorysportshub.store";
 
 	const userContent = req.image
 		? [
@@ -182,24 +200,32 @@ async function callOpenRouter(req: AiTextRequest, apiKey: string): Promise<strin
 			]
 		: req.prompt;
 
-	const sendRequest = (withJsonFormat: boolean) =>
-		fetch("https://openrouter.ai/api/v1/chat/completions", {
-			method: "POST",
-			headers: {
-				Authorization: `Bearer ${apiKey}`,
-				"Content-Type": "application/json",
-				"HTTP-Referer": siteUrl,
-				"X-Title": "Victory Sports Hub UG",
-			},
-			body: JSON.stringify({
-				model,
-				messages: [
-					{ role: "system", content: req.systemInstruction },
-					{ role: "user", content: userContent },
-				],
-				...(withJsonFormat && req.jsonSchema ? { response_format: { type: "json_object" } } : {}),
-			}),
-		});
+	const sendRequest = async (withJsonFormat: boolean) => {
+		const controller = new AbortController();
+		const timer = setTimeout(() => controller.abort(), 4500);
+		try {
+			return await fetch("https://openrouter.ai/api/v1/chat/completions", {
+				method: "POST",
+				headers: {
+					Authorization: `Bearer ${apiKey}`,
+					"Content-Type": "application/json",
+					"HTTP-Referer": siteUrl,
+					"X-Title": "Victory Sports Hub UG",
+				},
+				signal: controller.signal,
+				body: JSON.stringify({
+					model,
+					messages: [
+						{ role: "system", content: req.systemInstruction },
+						{ role: "user", content: userContent },
+					],
+					...(withJsonFormat && req.jsonSchema ? { response_format: { type: "json_object" } } : {}),
+				}),
+			});
+		} finally {
+			clearTimeout(timer);
+		}
+	};
 
 	let response = await sendRequest(Boolean(req.jsonSchema));
 	// Some free OpenRouter models reject strict json_object formatting with HTTP 400; retry cleanly without it.

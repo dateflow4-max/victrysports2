@@ -26,6 +26,5 @@ Allow: /
 User-agent: xAI
 Allow: /
 
-Sitemap: https://victorysports.netlify.app/sitemap.xml
-LLMs-Txt: https://victorysports.netlify.app/llms.txt
-
+Sitemap: https://victorysportshub.store/sitemap.xml
+LLMs-Txt: https://victorysportshub.store/llms.txt

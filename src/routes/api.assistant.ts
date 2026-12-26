@@ -1,49 +1,26 @@
 import { createFileRoute } from "@tanstack/react-router";
 import { VICTORY_PROFILE } from "../custom/store-profile";
 import { generateAiWithFallback, hasAnyAiProvider } from "../lib/ai-server";
+import { fetchLiveSeoProducts } from "../lib/seo-feed.server";
+import {
+	findCatalogHitInMap,
+	tryInstantLocalResponse,
+	type AgentAction,
+	type CartSummaryLine,
+	type CatalogSnapshotItem,
+	type MascotExpression,
+} from "../shop/assistant-local";
 import { devCatalogItems } from "../shop/dev-catalog";
 import { BASE_SHOE_MODELS } from "../shop/footwear-catalog";
+import {
+	DEFAULT_STORE_SETTINGS,
+	getActivePromoCodes,
+	getTeamDiscountPercent,
+	sanitizeStoreSettings,
+	type StoreSettings,
+} from "../shop/store-settings";
 
-export type MascotExpression =
-	| "idle"
-	| "curious"
-	| "thinking"
-	| "talking"
-	| "happy"
-	| "excited";
-
-export type CatalogSnapshotItem = {
-	id: string;
-	slug: string;
-	kind: "piece" | "shoe";
-	title: string;
-	priceUgx: number;
-	size: string;
-	category: string;
-	available: boolean;
-	customizable?: boolean;
-	image?: string | null;
-	subtitle?: string;
-};
-
-export type AgentAction = {
-	type: "customize_jersey" | "add_to_bag" | "order_now";
-	itemId: string;
-	slug: string;
-	title: string;
-	kind: "piece" | "shoe";
-	image?: string | null;
-	unitPriceUgx: number;
-	quantity: number;
-	size: string;
-	shoeColorway?: string;
-	playerName?: string;
-	playerNumber?: string;
-	sleeveStyle?: string;
-	patchLabel?: string;
-	crestStyle?: string;
-	sponsorText?: string;
-};
+export type { AgentAction, CatalogSnapshotItem, MascotExpression };
 
 type RawAgentAction = {
 	type?: unknown;
@@ -57,6 +34,12 @@ type RawAgentAction = {
 	patchLabel?: unknown;
 	crestStyle?: unknown;
 	sponsorText?: unknown;
+	teamName?: unknown;
+	sizeBreakdown?: unknown;
+	to?: unknown;
+	label?: unknown;
+	query?: unknown;
+	code?: unknown;
 };
 
 type AssistantRequest = {
@@ -64,7 +47,10 @@ type AssistantRequest = {
 	history?: Array<{ role: "user" | "assistant"; text: string }>;
 	pathname?: string;
 	cartCount?: number;
+	cartTotalUgx?: number;
+	cartLines?: CartSummaryLine[];
 	catalogSnapshot?: CatalogSnapshotItem[];
+	storeSettingsSnapshot?: Partial<StoreSettings>;
 };
 
 const VALID_EXPRESSIONS = new Set<MascotExpression>([
@@ -76,11 +62,35 @@ const VALID_EXPRESSIONS = new Set<MascotExpression>([
 	"excited",
 ]);
 
-const VALID_ACTION_TYPES = new Set<AgentAction["type"]>([
+const VALID_ACTION_TYPES = new Set<string>([
 	"customize_jersey",
 	"add_to_bag",
 	"order_now",
+	"team_squad_add",
+	"team_squad_order",
+	"navigate",
+	"open_bag",
+	"clear_bag",
+	"go_checkout",
+	"open_size_guide",
+	"remove_from_bag",
+	"apply_promo",
+	"save_wishlist",
 ]);
+
+const ALLOWED_NAV_PREFIXES = [
+	"/",
+	"/collections/",
+	"/piece/",
+	"/products/",
+	"/customize",
+	"/footwear",
+	"/gallery",
+	"/wishlist",
+	"/track",
+	"/pages/about-us",
+	"/pages/contact",
+];
 
 function jsonResponse(data: unknown, status = 200): Response {
 	return new Response(JSON.stringify(data), {
@@ -92,7 +102,89 @@ function jsonResponse(data: unknown, status = 200): Response {
 	});
 }
 
-function buildCatalogMap(snapshot?: CatalogSnapshotItem[]): Map<string, CatalogSnapshotItem> {
+function cleanStr(v: unknown, maxLen: number): string | undefined {
+	if (typeof v !== "string") return undefined;
+	const s = v.trim();
+	return s ? s.slice(0, maxLen) : undefined;
+}
+
+function sanitizeNavTarget(raw: unknown): string | null {
+	if (typeof raw !== "string") return null;
+	const target = raw.trim();
+	if (!target.startsWith("/")) return null;
+	if (target === "/") return "/";
+	if (
+		ALLOWED_NAV_PREFIXES.some(
+			(prefix) => prefix !== "/" && (target === prefix || target.startsWith(prefix)),
+		)
+	) {
+		return target.slice(0, 140);
+	}
+	return null;
+}
+
+async function readLiveServerStoreSettings(
+	clientSnapshot?: Partial<StoreSettings>,
+): Promise<StoreSettings> {
+	if (clientSnapshot && typeof clientSnapshot === "object" && Object.keys(clientSnapshot).length > 0) {
+		return sanitizeStoreSettings(clientSnapshot);
+	}
+	const metaEnv = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
+	const url = (
+		process.env.SUPABASE_URL ||
+		process.env.VITE_SUPABASE_URL ||
+		metaEnv?.SUPABASE_URL ||
+		metaEnv?.VITE_SUPABASE_URL ||
+		""
+	)
+		.trim()
+		.replace(/\/+$/, "");
+	const key = (
+		process.env.SUPABASE_ANON_KEY ||
+		process.env.VITE_SUPABASE_ANON_KEY ||
+		process.env.SUPABASE_PUBLISHABLE_KEY ||
+		process.env.VITE_SUPABASE_PUBLISHABLE_KEY ||
+		metaEnv?.SUPABASE_ANON_KEY ||
+		metaEnv?.VITE_SUPABASE_ANON_KEY ||
+		""
+	).trim();
+
+	if (url && key) {
+		try {
+			const headers: Record<string, string> = {
+				apikey: key,
+				Accept: "application/json",
+			};
+			if (key.startsWith("eyJ")) {
+				headers.Authorization = `Bearer ${key}`;
+			}
+			const controller = new AbortController();
+			const timer = setTimeout(() => controller.abort(), 1400);
+			try {
+				const res = await fetch(
+					`${url}/rest/v1/store_settings?id=eq.global&select=data,updated_at&limit=1`,
+					{ headers, signal: controller.signal },
+				);
+				if (res.ok) {
+					const rows = (await res.json()) as Array<{ data?: Partial<StoreSettings> }>;
+					if (Array.isArray(rows) && rows[0]?.data) {
+						return sanitizeStoreSettings(rows[0].data);
+					}
+				}
+			} finally {
+				clearTimeout(timer);
+			}
+		} catch {
+			// fall back cleanly
+		}
+	}
+
+	return DEFAULT_STORE_SETTINGS;
+}
+
+async function buildCatalogMap(
+	snapshot?: CatalogSnapshotItem[],
+): Promise<Map<string, CatalogSnapshotItem>> {
 	const map = new Map<string, CatalogSnapshotItem>();
 
 	for (const item of devCatalogItems()) {
@@ -122,6 +214,30 @@ function buildCatalogMap(snapshot?: CatalogSnapshotItem[]): Map<string, CatalogS
 		map.set(entry.id, entry);
 	}
 
+	// Only query Supabase on server if the browser did not pass a populated catalog snapshot
+	if (!Array.isArray(snapshot) || snapshot.length < 4) {
+		try {
+			const seo = await fetchLiveSeoProducts();
+			for (const p of seo.products) {
+				map.set(p.slug, {
+					id: p.slug,
+					slug: p.slug,
+					kind: p.category === "footwear" ? "shoe" : "piece",
+					title: p.title,
+					priceUgx: p.price,
+					size: p.size,
+					category: p.category,
+					available: p.available,
+					customizable: p.customizable,
+					image: p.photo ?? null,
+					subtitle: p.description?.slice(0, 90) || "",
+				});
+			}
+		} catch {
+			// non-fatal
+		}
+	}
+
 	for (const shoe of BASE_SHOE_MODELS) {
 		map.set(shoe.id, {
 			id: shoe.id,
@@ -139,7 +255,7 @@ function buildCatalogMap(snapshot?: CatalogSnapshotItem[]): Map<string, CatalogS
 	}
 
 	if (Array.isArray(snapshot)) {
-		for (const item of snapshot.slice(0, 120)) {
+		for (const item of snapshot.slice(0, 150)) {
 			if (!item || typeof item.id !== "string" || typeof item.title !== "string") continue;
 			map.set(item.id, {
 				id: item.id.slice(0, 80),
@@ -158,28 +274,6 @@ function buildCatalogMap(snapshot?: CatalogSnapshotItem[]): Map<string, CatalogS
 	}
 
 	return map;
-}
-
-function findCatalogHit(
-	rawId: string,
-	catalogMap: Map<string, CatalogSnapshotItem>,
-): CatalogSnapshotItem | undefined {
-	const cleanId = rawId.trim();
-	if (!cleanId) return undefined;
-	return (
-		catalogMap.get(cleanId) ||
-		Array.from(catalogMap.values()).find(
-			(c) =>
-				c.slug.toLowerCase() === cleanId.toLowerCase() ||
-				c.title.toLowerCase() === cleanId.toLowerCase(),
-		)
-	);
-}
-
-function cleanStr(v: unknown, maxLen: number): string | undefined {
-	if (typeof v !== "string") return undefined;
-	const s = v.trim();
-	return s ? s.slice(0, maxLen) : undefined;
 }
 
 function parseAssistantJson(raw: string): {
@@ -214,7 +308,7 @@ function parseAssistantJson(raw: string): {
 				const recommendedIds = Array.isArray(parsed.recommendedIds)
 					? parsed.recommendedIds
 							.filter((x): x is string => typeof x === "string" && x.trim().length > 0)
-							.slice(0, 3)
+							.slice(0, 4)
 					: [];
 				const quickReplies = Array.isArray(parsed.quickReplies)
 					? parsed.quickReplies
@@ -222,7 +316,7 @@ function parseAssistantJson(raw: string): {
 							.slice(0, 4)
 					: [];
 				const rawActions = Array.isArray(parsed.agentActions)
-					? (parsed.agentActions.slice(0, 2) as RawAgentAction[])
+					? (parsed.agentActions.slice(0, 8) as RawAgentAction[])
 					: [];
 				return {
 					reply: parsed.reply.trim(),
@@ -242,22 +336,98 @@ function parseAssistantJson(raw: string): {
 function resolveAgentActions(
 	rawActions: RawAgentAction[],
 	catalogMap: Map<string, CatalogSnapshotItem>,
+	settings: StoreSettings,
 ): AgentAction[] {
 	const resolved: AgentAction[] = [];
 	for (const raw of rawActions) {
-		if (!raw || typeof raw.type !== "string" || typeof raw.itemId !== "string") continue;
-		const type = raw.type.trim() as AgentAction["type"];
+		if (!raw || typeof raw.type !== "string") continue;
+		const type = raw.type.trim();
 		if (!VALID_ACTION_TYPES.has(type)) continue;
 
-		const hit = findCatalogHit(raw.itemId, catalogMap);
+		if (
+			type === "open_bag" ||
+			type === "clear_bag" ||
+			type === "go_checkout" ||
+			type === "open_size_guide"
+		) {
+			resolved.push({ type });
+			continue;
+		}
+
+		if (type === "navigate") {
+			const to = sanitizeNavTarget(raw.to);
+			if (to) {
+				resolved.push({
+					type: "navigate",
+					to,
+					label: cleanStr(raw.label, 48),
+				});
+			}
+			continue;
+		}
+
+		if (type === "remove_from_bag") {
+			const query = cleanStr(raw.query ?? raw.itemId, 80);
+			if (query) {
+				resolved.push({ type: "remove_from_bag", query });
+			}
+			continue;
+		}
+
+		if (type === "apply_promo") {
+			const code = cleanStr(raw.code, 24)?.toUpperCase();
+			if (code) {
+				resolved.push({ type: "apply_promo", code });
+			}
+			continue;
+		}
+
+		if (typeof raw.itemId !== "string") continue;
+		const hit = findCatalogHitInMap(raw.itemId, catalogMap);
 		if (!hit || !hit.available) continue;
 
-		const quantity = Math.max(1, Math.min(10, Math.round(Number(raw.quantity) || 1)));
+		if (type === "save_wishlist") {
+			resolved.push({
+				type: "save_wishlist",
+				itemId: hit.id,
+				slug: hit.slug,
+				title: hit.title,
+				unitPriceUgx: hit.priceUgx,
+				size: cleanStr(raw.size, 20) || hit.size || "L",
+				image: hit.image,
+			});
+			continue;
+		}
+
+		if (type === "team_squad_add" || type === "team_squad_order") {
+			const qty = Math.max(5, Math.min(50, Math.round(Number(raw.quantity) || 5)));
+			const rawSleeve = cleanStr(raw.sleeveStyle, 30);
+			const sleeveStyle = rawSleeve && /long/i.test(rawSleeve) ? "Long Sleeve" : "Short Sleeve";
+			const baseWithSleeve = hit.priceUgx + (sleeveStyle === "Long Sleeve" ? 15000 : 0);
+			const discountPct = getTeamDiscountPercent(settings, qty);
+			const discountedUnit = Math.round(baseWithSleeve * (1 - discountPct / 100));
+			resolved.push({
+				type,
+				itemId: hit.id,
+				slug: hit.slug,
+				title: hit.title,
+				kind: "piece",
+				image: hit.image,
+				unitPriceUgx: discountedUnit,
+				quantity: qty,
+				teamName: cleanStr(raw.teamName, 40) || "Squad Order",
+				sizeBreakdown: cleanStr(raw.sizeBreakdown, 120) || `${qty}x Assorted`,
+				sleeveStyle,
+				crestStyle: cleanStr(raw.crestStyle, 40) || "Official Crest",
+				sponsorText: cleanStr(raw.sponsorText, 28),
+			});
+			continue;
+		}
+
+		const quantity = Math.max(1, Math.min(20, Math.round(Number(raw.quantity) || 1)));
 		const isShoe = hit.kind === "shoe";
 		const sizeRaw = cleanStr(raw.size, 20);
-		const size = isShoe
-			? sizeRaw || "US 10"
-			: (sizeRaw || hit.size || "L").toUpperCase();
+		const size = isShoe ? sizeRaw || "US 10" : (sizeRaw || hit.size || "L").toUpperCase();
 		const shoeColorway = isShoe ? cleanStr(raw.shoeColorway, 40) : undefined;
 
 		let unitPriceUgx = hit.priceUgx;
@@ -286,7 +456,7 @@ function resolveAgentActions(
 		}
 
 		resolved.push({
-			type,
+			type: type as "customize_jersey" | "add_to_bag" | "order_now",
 			itemId: hit.id,
 			slug: hit.slug,
 			title: hit.title,
@@ -307,179 +477,7 @@ function resolveAgentActions(
 	return resolved;
 }
 
-function getLocalFallbackResponse(
-	message: string,
-	catalogMap: Map<string, CatalogSnapshotItem>,
-): {
-	reply: string;
-	expression: MascotExpression;
-	recommendations: CatalogSnapshotItem[];
-	quickReplies: string[];
-	agentActions: AgentAction[];
-} {
-	const lower = message.toLowerCase();
-	const items = Array.from(catalogMap.values());
-	const inStockItems = items.filter((i) => i.available);
-	const customizableJerseys = inStockItems.filter((i) => i.kind === "piece" && i.customizable);
-
-	let reply =
-		"I'm Vix at Victory Sports Hub UG! We have premium match jerseys, boots, and in-house custom printing at Arua Park Plaza Shop A2-144, Kampala. How can I help you gear up today?";
-	let expression: MascotExpression = "happy";
-	const recommendations: CatalogSnapshotItem[] = [];
-	const quickReplies: string[] = [];
-	const agentActions: AgentAction[] = [];
-
-	// 1. Conversational Jersey Customization Flow
-	const isCustomizing =
-		lower.includes("custom") ||
-		lower.includes("print") ||
-		lower.includes("shirt") ||
-		lower.includes("jersey") ||
-		lower.includes("ronaldo") ||
-		lower.includes("name") ||
-		lower.includes("number");
-
-	if (isCustomizing) {
-		const matchedJersey =
-			customizableJerseys.find(
-				(j) =>
-					(lower.includes("portugal") || lower.includes("ronaldo")) &&
-					(j.slug.includes("portugal") || j.slug.includes("racing-stripe")),
-			) ||
-			customizableJerseys.find((j) => lower.includes("crimson") && j.slug.includes("crimson")) ||
-			customizableJerseys.find((j) => lower.includes("emerald") && j.slug.includes("emerald")) ||
-			(lower.includes("this") || lower.includes("my shirt") ? customizableJerseys[0] : undefined);
-
-		// If specific jersey matched or details provided:
-		if (matchedJersey) {
-			const hasNameNum = /\b\d{1,2}\b/.test(lower) || lower.includes("ronaldo") || lower.includes("name");
-			const hasSize = /\b(s|m|l|xl|xxl)\b/i.test(lower);
-			const isLongSleeve = lower.includes("long sleeve") || lower.includes("long");
-
-			const pName = lower.includes("ronaldo") ? "RONALDO" : "VICTORY";
-			const pNum = (lower.match(/\b\d{1,2}\b/) || ["7"])[0]!;
-			const sz = (lower.match(/\b(xxl|xl|s|m|l)\b/i) || ["L"])[0]!.toUpperCase();
-
-			if (hasNameNum && hasSize) {
-				// Full specs given -> Automatically add to bag!
-				agentActions.push({
-					type: "add_to_bag",
-					itemId: matchedJersey.id,
-					slug: matchedJersey.slug,
-					title: matchedJersey.title,
-					kind: matchedJersey.kind,
-					image: matchedJersey.image,
-					unitPriceUgx: matchedJersey.priceUgx + (isLongSleeve ? 15000 : 0),
-					quantity: 1,
-					size: sz,
-					playerName: pName,
-					playerNumber: pNum,
-					sleeveStyle: isLongSleeve ? "Long Sleeve" : "Short Sleeve",
-					crestStyle: "Official Crest",
-					sponsorText: "VICTORY HUB",
-				});
-				reply = `🎉 All done! I've customized your ${matchedJersey.title} with ${pName} #${pNum}, Size ${sz} (${isLongSleeve ? "Long Sleeve" : "Short Sleeve"}), and put your kit directly into your shopping bag!`;
-				expression = "excited";
-				quickReplies.push("View Bag", "Order Now →", "Customize Another Kit");
-			} else if (hasNameNum) {
-				// Needs size & sleeve:
-				reply = `Great choice: ${matchedJersey.title} with ${pName} #${pNum}! What size (S, M, L, XL, XXL) and sleeve style (Short or Long Sleeve +15k) would you like?`;
-				expression = "thinking";
-				quickReplies.push("Size L · Short Sleeve", "Size XL · Short Sleeve", "Size L · Long Sleeve (+15k UGX)", "Size M · Short Sleeve");
-			} else {
-				// Needs name & number:
-				reply = `Selected the ${matchedJersey.title}! What Name and Number should we print on the back? (e.g. RONALDO #7 or your own name)`;
-				expression = "curious";
-				quickReplies.push("RONALDO #7", "VICTORY #10", "KAKOOZA #9", "No Name / Clean");
-			}
-			return { reply, expression, recommendations, quickReplies, agentActions };
-		} else if (lower.includes("customize") || lower.includes("print") || lower.includes("shirt")) {
-			// Step 1: Prompt which jersey to customize:
-			reply = "Awesome! Let's build your custom kit. Which jersey would you like to customize today?";
-			expression = "curious";
-			quickReplies.push("🇵🇹 Portugal Ronaldo Edition", "🔴 Crimson Classic", "🟢 Emerald & Gold");
-			return { reply, expression, recommendations, quickReplies, agentActions };
-		}
-	}
-
-	// 2. Footwear / Boots Query
-	if (lower.includes("boot") || lower.includes("shoe") || lower.includes("turf") || lower.includes("cleat")) {
-		const shoe = inStockItems.find((i) => i.kind === "shoe") || inStockItems[0];
-		if (shoe) {
-			recommendations.push(shoe);
-			reply = `We've got elite footwear like the ${shoe.title} for UGX ${shoe.priceUgx.toLocaleString("en-US")} in US sizes 6 to 13. Would you like me to book a pair for your bag?`;
-			expression = "excited";
-			quickReplies.push("Add US 10 to Bag", "Add US 9 to Bag", "View Colors");
-		}
-		return { reply, expression, recommendations, quickReplies, agentActions };
-	}
-
-	// 3. Direct Order / Buy Query
-	if (lower.includes("order") || lower.includes("buy") || lower.includes("checkout")) {
-		const item = inStockItems[0];
-		if (item) {
-			reply = `Ready to secure your gear! I've prepared the ${item.title} (UGX ${item.priceUgx.toLocaleString("en-US")}) for instant order checkout.`;
-			expression = "excited";
-			agentActions.push({
-				type: "order_now",
-				itemId: item.id,
-				slug: item.slug,
-				title: item.title,
-				kind: item.kind,
-				image: item.image,
-				unitPriceUgx: item.priceUgx,
-				quantity: 1,
-				size: item.size || "L",
-			});
-			quickReplies.push("Proceed to Checkout →", "Add Another Item");
-		}
-		return { reply, expression, recommendations, quickReplies, agentActions };
-	}
-
-	// 4. Store Info (Address, Hours, WhatsApp, Delivery) - STRICT ZERO RECOMMENDATIONS
-	if (
-		lower.includes("location") ||
-		lower.includes("hour") ||
-		lower.includes("address") ||
-		lower.includes("shop") ||
-		lower.includes("where") ||
-		lower.includes("contact") ||
-		lower.includes("phone") ||
-		lower.includes("whatsapp") ||
-		lower.includes("delivery")
-	) {
-		reply =
-			"We're located at Arua Park Plaza, Ben Kiwanuka Street, Shop A2-144, Kampala. Open Monday to Saturday from 8 am to 8 pm. We offer free store pickup and same-day Kampala rider delivery!";
-		expression = "talking";
-		quickReplies.push("✦ Customize Kit", "✦ Order Turf Boots", "✦ Browse Jerseys");
-		return { reply, expression, recommendations: [], quickReplies, agentActions: [] };
-	}
-
-	// 5. Explicit Recommendation / Browsing Request
-	if (
-		lower.includes("recommend") ||
-		lower.includes("suggest") ||
-		lower.includes("what do you have") ||
-		lower.includes("browse") ||
-		lower.includes("show me") ||
-		lower.includes("collection")
-	) {
-		reply =
-			"Here are our most popular match pieces in stock today! You can tap any card to book or customize it:";
-		expression = "excited";
-		recommendations.push(...inStockItems.slice(0, 2));
-		quickReplies.push("✦ Customize Kit", "✦ Order Turf Boots");
-		return { reply, expression, recommendations, quickReplies, agentActions };
-	}
-
-	// 6. General Greeting or Friendly Chat - STRICT ZERO RECOMMENDATIONS
-	reply =
-		"Hello! I'm Vix at Victory Sports Hub UG. You can tell me to customize any jersey (with your name & number), order turf boots, or get store hours.";
-	expression = "happy";
-	quickReplies.push("✦ Customize Kit", "✦ Order Turf Boots", "✦ Store Hours & Info");
-
-	return { reply, expression, recommendations: [], quickReplies, agentActions: [] };
-}
+/* tryInstantLocalResponse & helpers imported from ../shop/assistant-local */
 
 export const Route = createFileRoute("/api/assistant")({
 	server: {
@@ -492,16 +490,27 @@ export const Route = createFileRoute("/api/assistant")({
 					return jsonResponse({ error: "Invalid request payload." }, 400);
 				}
 
-				const message = typeof body.message === "string" ? body.message.trim().slice(0, 800) : "";
+				const message = typeof body.message === "string" ? body.message.trim().slice(0, 1000) : "";
 				if (!message) {
 					return jsonResponse({ error: "Please enter a message for Vix." }, 400);
 				}
 
-				const catalogMap = buildCatalogMap(body.catalogSnapshot);
+				const [catalogMap, settings] = await Promise.all([
+					buildCatalogMap(body.catalogSnapshot),
+					readLiveServerStoreSettings(body.storeSettingsSnapshot),
+				]);
 
-				if (!hasAnyAiProvider()) {
-					const fallback = getLocalFallbackResponse(message, catalogMap);
-					return jsonResponse({ ...fallback, provider: "local" });
+				// Zero-Credit Fast Path: handle site facts, FAQ, navigation, bag actions, promo codes,
+				// and standard stock queries locally without touching Gemini/OpenRouter credits!
+				const instant = tryInstantLocalResponse(
+					message,
+					catalogMap,
+					settings,
+					body,
+					!hasAnyAiProvider(),
+				);
+				if (instant) {
+					return jsonResponse({ ...instant, provider: "local-zero-credit" });
 				}
 
 				const catalogLines = Array.from(catalogMap.values())
@@ -511,6 +520,16 @@ export const Route = createFileRoute("/api/assistant")({
 					)
 					.join("\n");
 
+				const cartLinesText =
+					Array.isArray(body.cartLines) && body.cartLines.length > 0
+						? body.cartLines
+								.map(
+									(l) =>
+										`  * ${l.quantity}x ${l.title} (${l.size}) @ UGX ${l.unitPriceUgx}${l.detail ? ` [${l.detail}]` : ""}`,
+								)
+								.join("\n")
+						: "  (Bag is empty)";
+
 				const historyLines = Array.isArray(body.history)
 					? body.history
 							.slice(-8)
@@ -518,33 +537,53 @@ export const Route = createFileRoute("/api/assistant")({
 							.join("\n")
 					: "";
 
+				const activePromos = getActivePromoCodes(settings);
+				const promoSummary =
+					activePromos.length > 0
+						? activePromos.map((p) => `${p.code} (${p.percent}% off)`).join(", ")
+						: "None currently active";
+				const teamSummary =
+					settings.teamDiscountsEnabled && settings.teamTiers.length > 0
+						? settings.teamTiers.map((t) => `${t.minKits}+ kits=${t.percent}% off`).join(", ")
+						: "Disabled";
+
 				const systemInstruction = [
-					`You are Vix, the smart interactive shopping & customization agent for ${VICTORY_PROFILE.businessName} in Kampala, Uganda.`,
-					`Store details:`,
-					`- Address: ${VICTORY_PROFILE.address}`,
-					`- Hours: ${VICTORY_PROFILE.hours}`,
-					`- Phone & WhatsApp: ${VICTORY_PROFILE.phone} (${VICTORY_PROFILE.whatsappDisplay})`,
-					`- Jersey Customization Add-ons: Back Name & Number (included), Size (S/M/L/XL/XXL), Short Sleeve (included) or Long Sleeve (+UGX 15,000), Sleeve Patch e.g. UEFA Champions League / Premier League Lion (+UGX 15,000), Front Crest, Sponsor text/logo.`,
-					`- Footwear: Available in US 6 to US 13 with colorways (e.g. Signature Cobalt, Pitch Crimson, Emerald Flash, Stealth Black).`,
-					`- Delivery & Pickup: Same-day Kampala rider delivery (GPS pin at checkout) or free pickup at Arua Park Plaza Shop A2-144. Promo WELCOME10 saves 10%.`,
+					`You are Vix, the autonomous full-action shopping & concierge agent for ${VICTORY_PROFILE.businessName} in Kampala, Uganda.`,
+					`Unlike passive chatbots that only make suggestions, you EXECUTE real actions inside the storefront via "agentActions" whenever the user asks you to do something in plain English.`,
+					``,
+					`Store Facts (use these directly, do not invent):`,
+					`- Address: ${VICTORY_PROFILE.address} | Hours: ${VICTORY_PROFILE.hours} | WhatsApp/Phone: ${VICTORY_PROFILE.whatsappDisplay}`,
+					`- Payments: MTN Mobile Money, Airtel Money, Cash on Pickup, Visa/Mastercard. Delivery: Free pickup or same-day Kampala rider delivery.`,
+					`- Active Promo Codes: ${promoSummary}`,
+					`- Team Bulk Squad Discounts: ${teamSummary}`,
+					`- Customization Pricing: Back Name & Number (free), Long Sleeve (+UGX 15,000), Competition Sleeve Patch (+UGX 15,000), Front Crest & Sponsor Text (free).`,
+					`- Valid Routes for "navigate": "/", "/collections/all", "/collections/jersey", "/collections/footwear", "/collections/gear", "/customize", "/customize?mode=team", "/footwear", "/gallery", "/wishlist", "/track", "/pages/about-us", "/pages/contact", "/piece/<slug>".`,
+					``,
+					`Current Customer Bag (${Number(body.cartCount) || 0} items, Total UGX ${Math.round(Number(body.cartTotalUgx) || 0).toLocaleString("en-US")}):`,
+					cartLinesText,
 					``,
 					`Live Store Catalog (ONLY reference exact "id" values below):`,
 					catalogLines,
 					``,
-					`Agent Capabilities & Strict Behavioral Rules:`,
-					`- CRITICAL RECOMMENDATION DISCIPLINE: DO NOT recommend items on every turn. Only provide recommendedIds (1 to 3 items) when the customer EXPLICITLY asks for recommendations, suggestions, or asks to browse products. For general queries (store hours, address, phone/WhatsApp, greetings, delivery, questions about how customization works, or active conversational customization steps), ALWAYS return an empty array: "recommendedIds": []. Never recommend items for the sake of recommending.`,
-					`- CONVERSATIONAL CUSTOMIZATION: When the customer asks to customize a shirt:`,
-					`  1. If they haven't picked a specific shirt yet, ask which jersey they would like to customize and provide quickReplies: ["Portugal 2004 Ronaldo Edition", "Crimson Classic Match Jersey", "Emerald & Gold Match Jersey"]. DO NOT attach recommendedIds.`,
-					`  2. If they have chosen a shirt but haven't specified the name & number, ask for the back name and number with quickReplies: ["RONALDO #7", "VICTORY #10", "Custom Name"].`,
-					`  3. If name & number are given, ask for size (S/M/L/XL/XXL) and sleeve length (Short Sleeve or Long Sleeve +15,000 UGX) with quickReplies: ["Size L · Short Sleeve", "Size XL · Short Sleeve", "Size L · Long Sleeve (+15k UGX)"].`,
-					`  4. Once they provide or confirm these details, execute an agentAction with type="add_to_bag" containing all the custom specs, confirm that their custom kit is configured and added directly to their bag, and set quickReplies: ["View Bag", "Customize Another Kit"].`,
-					`- When the user asks you to order or add a specific shoe or apparel item (e.g. "order US 10 turf boots"), emit an agentAction with type="order_now" or "add_to_bag" using an IN_STOCK itemId.`,
-					`- Keep replies concise, energetic, accurate with UGX figures, and 2-4 sentences max.`,
-					`- Respond ONLY in JSON matching the requested schema.`,
+					`Available agentActions types (you may emit up to 8 in one turn!):`,
+					`1. "add_to_bag": add single item (or custom jersey with playerName, playerNumber, size, sleeveStyle, patchLabel, crestStyle, sponsorText; or shoe with size US 6-13 & shoeColorway).`,
+					`2. "order_now": add item & immediately go to checkout.`,
+					`3. "team_squad_add" / "team_squad_order": bulk team kit order (quantity 5..50, teamName, sizeBreakdown, sleeveStyle, crestStyle, sponsorText) with automatic tier discount.`,
+					`4. "navigate": navigate the browser to any valid store page ("to", "label").`,
+					`5. "open_bag" | "clear_bag" | "go_checkout" | "open_size_guide": open bag drawer, empty bag, go to checkout, or open the Size Guide modal.`,
+					`6. "remove_from_bag": remove a matching item from the bag using "query".`,
+					`7. "apply_promo": apply an active promo "code" for checkout.`,
+					`8. "save_wishlist": save an item to the customer's wishlist.`,
+					``,
+					`Rules:`,
+					`- Execute everything the user asks for in one turn! E.g. if they say "Customize two XL crimson jerseys printed OKELLO 9, add US 10 cobalt runners, apply WELCOME10, and go to checkout", emit ALL those agentActions in order (add_to_bag x2, apply_promo, go_checkout).`,
+					`- Only populate "recommendedIds" (1-3 IDs) if the user asks to browse or asks for product ideas; otherwise leave "recommendedIds": [].`,
+					`- Keep "reply" concise (2-3 sentences), honest, and confirm exactly what actions you executed.`,
+					`- Respond ONLY in valid JSON matching the schema.`,
 				].join("\n");
 
 				const userInput = [
-					body.pathname ? `[Page: ${body.pathname}, Bag count: ${Number(body.cartCount) || 0}]` : "",
+					body.pathname ? `[Current page: ${body.pathname}]` : "",
 					historyLines ? `Recent conversation:\n${historyLines}` : "",
 					`Customer: ${message}`,
 				]
@@ -555,13 +594,13 @@ export const Route = createFileRoute("/api/assistant")({
 					const aiResult = await generateAiWithFallback({
 						systemInstruction,
 						prompt: userInput,
-						thinkingLevel: "low",
+						thinkingLevel: "minimal",
 						jsonSchema: {
 							type: "object",
 							properties: {
 								reply: {
 									type: "string",
-									description: "Concise 2-4 sentence reply answering or confirming the customization/order.",
+									description: "Concise 2-3 sentence reply confirming the executed actions or answering accurately.",
 								},
 								expression: {
 									type: "string",
@@ -570,65 +609,42 @@ export const Route = createFileRoute("/api/assistant")({
 								recommendedIds: {
 									type: "array",
 									items: { type: "string" },
-									description: "Up to 3 exact product ids ONLY when explicitly requested. Empty array otherwise.",
+									description: "Up to 3 exact catalog ids ONLY when browsing/asking for ideas; empty array otherwise.",
 								},
 								quickReplies: {
 									type: "array",
 									items: { type: "string" },
-									description: "Up to 4 quick action chip suggestions the shopper can tap to answer or proceed.",
+									description: "Up to 4 short next-step buttons for the shopper.",
 								},
 								agentActions: {
 									type: "array",
-									description: "Executable kit customization, bag add, or checkout order actions requested by the shopper.",
+									description: "Actions for Vix to execute automatically in the store UI.",
 									items: {
 										type: "object",
 										properties: {
 											type: {
 												type: "string",
-												description: "One of: customize_jersey, add_to_bag, order_now.",
+												description:
+													"One of: add_to_bag, order_now, customize_jersey, team_squad_add, team_squad_order, navigate, open_bag, clear_bag, go_checkout, open_size_guide, remove_from_bag, apply_promo, save_wishlist.",
 											},
-											itemId: {
-												type: "string",
-												description: "Exact IN_STOCK item id from the catalog list.",
-											},
-											quantity: {
-												type: "integer",
-												description: "Order quantity, default 1.",
-											},
-											size: {
-												type: "string",
-												description: "Size e.g. S, M, L, XL, XXL or US 10.",
-											},
-											shoeColorway: {
-												type: "string",
-												description: "Colorway label if item is footwear.",
-											},
-											playerName: {
-												type: "string",
-												description: "Back print name if customizing a jersey.",
-											},
-											playerNumber: {
-												type: "string",
-												description: "Back print number if customizing a jersey.",
-											},
-											sleeveStyle: {
-												type: "string",
-												description: "Short Sleeve or Long Sleeve.",
-											},
-											patchLabel: {
-												type: "string",
-												description: "Competition sleeve patch name or empty.",
-											},
-											crestStyle: {
-												type: "string",
-												description: "Front badge/crest option.",
-											},
-											sponsorText: {
-												type: "string",
-												description: "Front chest sponsor text.",
-											},
+											itemId: { type: "string" },
+											quantity: { type: "integer" },
+											size: { type: "string" },
+											shoeColorway: { type: "string" },
+											playerName: { type: "string" },
+											playerNumber: { type: "string" },
+											sleeveStyle: { type: "string" },
+											patchLabel: { type: "string" },
+											crestStyle: { type: "string" },
+											sponsorText: { type: "string" },
+											teamName: { type: "string" },
+											sizeBreakdown: { type: "string" },
+											to: { type: "string" },
+											label: { type: "string" },
+											query: { type: "string" },
+											code: { type: "string" },
 										},
-										required: ["type", "itemId"],
+										required: ["type"],
 									},
 								},
 							},
@@ -637,7 +653,7 @@ export const Route = createFileRoute("/api/assistant")({
 					});
 
 					if (!aiResult) {
-						const fallback = getLocalFallbackResponse(message, catalogMap);
+						const fallback = tryInstantLocalResponse(message, catalogMap, settings, body, true)!;
 						return jsonResponse({ ...fallback, provider: "local" });
 					}
 
@@ -664,7 +680,7 @@ export const Route = createFileRoute("/api/assistant")({
 					const seen = new Set<string>();
 					const recommendations: CatalogSnapshotItem[] = [];
 					for (const recId of parsed.recommendedIds) {
-						const hit = findCatalogHit(recId, catalogMap);
+						const hit = findCatalogHitInMap(recId, catalogMap);
 						if (hit && !seen.has(hit.id)) {
 							seen.add(hit.id);
 							recommendations.push(hit);
@@ -672,7 +688,7 @@ export const Route = createFileRoute("/api/assistant")({
 						if (recommendations.length >= 3) break;
 					}
 
-					const agentActions = resolveAgentActions(parsed.rawActions, catalogMap);
+					const agentActions = resolveAgentActions(parsed.rawActions, catalogMap, settings);
 
 					return jsonResponse({
 						reply: parsed.reply,
@@ -684,7 +700,7 @@ export const Route = createFileRoute("/api/assistant")({
 					});
 				} catch (err) {
 					console.warn("AI providers failed, falling back to local heuristic response:", err);
-					const fallback = getLocalFallbackResponse(message, catalogMap);
+					const fallback = tryInstantLocalResponse(message, catalogMap, settings, body, true)!;
 					return jsonResponse({ ...fallback, provider: "local" });
 				}
 			},

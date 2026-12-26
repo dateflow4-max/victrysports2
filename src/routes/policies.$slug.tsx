@@ -1,5 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
 import { isPolicySlug } from "../custom/home/types";
+import { DEFAULT_SITE_URL } from "../custom/link-preview";
 import { loadPolicyPage } from "../custom/policies/policy.functions";
 import {
 	PolicyView,
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/policies/$slug")({
 	head: ({ params }) => ({
 		// dropship: the store's name in the tab, as in the header.
 		meta: tabTitle(isPolicySlug(params.slug) ? policyTitle(params.slug) : "Policies"),
+		links: [{ rel: "canonical", href: `${DEFAULT_SITE_URL}/policies/${params.slug}` }],
 	}),
 	component: PolicyRoute,
 	errorComponent: PolicyLoadFailed,

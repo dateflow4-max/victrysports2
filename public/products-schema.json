@@ -4,7 +4,7 @@
     {
       "@type": "Product",
       "name": "Portugal Ronaldo #7 Polo Jersey",
-      "image": "https://victorysports.netlify.app/catalog/racing-stripe-football-jersey-front.webp",
+      "image": "https://victorysportshub.store/catalog/racing-stripe-football-jersey-front.webp",
       "description": "Cream textured knit center panel with Portugal crest and arched Ronaldo 7 print. Crimson and forest-green floral tapestry sleeves and sides, ribbed polo collar and cuffs.",
       "sku": "racing-stripe-football-jersey",
       "category": "jersey",
@@ -13,8 +13,9 @@
         "price": 145000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/racing-stripe-football-jersey",
+        "url": "https://victorysportshub.store/piece/racing-stripe-football-jersey",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -23,7 +24,7 @@
     {
       "@type": "Product",
       "name": "Victory Pro Match Football",
-      "image": "https://victorysports.netlify.app/gear/match-ball-pro.jpg",
+      "image": "https://victorysportshub.store/gear/match-ball-pro.jpg",
       "description": "Thermo-bonded 12-panel match football with micro-textured PU skin for true flight and zero water uptake. Built for match-day turf with air-lock bladder.",
       "sku": "pro-match-football",
       "category": "gear",
@@ -32,8 +33,9 @@
         "price": 120000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/pro-match-football",
+        "url": "https://victorysportshub.store/piece/pro-match-football",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -42,7 +44,7 @@
     {
       "@type": "Product",
       "name": "Aero Carbon Shin Guards",
-      "image": "https://victorysports.netlify.app/gear/shin-guards-pro.jpg",
+      "image": "https://victorysportshub.store/gear/shin-guards-pro.jpg",
       "description": "Ultra-light forged carbon-composite outer shell paired with perforated hex-cell EVA impact cushioning and dual breathable compression sleeves.",
       "sku": "pro-carbon-shin-guards",
       "category": "gear",
@@ -51,8 +53,9 @@
         "price": 65000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/pro-carbon-shin-guards",
+        "url": "https://victorysportshub.store/piece/pro-carbon-shin-guards",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -61,7 +64,7 @@
     {
       "@type": "Product",
       "name": "Ravenhawks Satin Jacket",
-      "image": "https://victorysports.netlify.app/catalog/ravenhawks-satin-jacket-front.webp",
+      "image": "https://victorysportshub.store/catalog/ravenhawks-satin-jacket-front.webp",
       "description": "Quilted satin with chain-stitch script across the chest. Snap front, striped rib trim. Sheen worn soft at the elbows.",
       "sku": "ravenhawks-satin-jacket",
       "category": "outerwear",
@@ -70,8 +73,9 @@
         "price": 165000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/ravenhawks-satin-jacket",
+        "url": "https://victorysportshub.store/piece/ravenhawks-satin-jacket",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -80,7 +84,7 @@
     {
       "@type": "Product",
       "name": "Glass Coyote Tour Tee",
-      "image": "https://victorysports.netlify.app/catalog/glass-coyote-tour-tee-front.webp",
+      "image": "https://victorysportshub.store/catalog/glass-coyote-tour-tee-front.webp",
       "description": "Single-stitch cotton, faded to charcoal. Cracked front print, two pinholes by the hem. Boxy fit.",
       "sku": "glass-coyote-tour-tee",
       "category": "shirt",
@@ -89,8 +93,9 @@
         "price": 95000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/OutOfStock",
-        "url": "https://victorysports.netlify.app/piece/glass-coyote-tour-tee",
+        "url": "https://victorysportshub.store/piece/glass-coyote-tour-tee",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -99,7 +104,7 @@
     {
       "@type": "Product",
       "name": "Faded Duck Work Jacket",
-      "image": "https://victorysports.netlify.app/catalog/faded-duck-work-jacket-front.webp",
+      "image": "https://victorysportshub.store/catalog/faded-duck-work-jacket-front.webp",
       "description": "Duck canvas sun faded to sand, blanket lining, corduroy collar. Paint marks and frayed cuffs, all original.",
       "sku": "faded-duck-work-jacket",
       "category": "outerwear",
@@ -108,8 +113,9 @@
         "price": 195000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/faded-duck-work-jacket",
+        "url": "https://victorysportshub.store/piece/faded-duck-work-jacket",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -118,7 +124,7 @@
     {
       "@type": "Product",
       "name": "Forest Track Jacket",
-      "image": "https://victorysports.netlify.app/catalog/forest-track-jacket-front.webp",
+      "image": "https://victorysportshub.store/catalog/forest-track-jacket-front.webp",
       "description": "Shiny nylon with cream yokes and sleeve stripes. Full zip, stand collar, elastic cuffs. Slight fade, no snags.",
       "sku": "forest-track-jacket",
       "category": "outerwear",
@@ -127,8 +133,9 @@
         "price": 115000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/forest-track-jacket",
+        "url": "https://victorysportshub.store/piece/forest-track-jacket",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -137,7 +144,7 @@
     {
       "@type": "Product",
       "name": "Brown Leather Bomber",
-      "image": "https://victorysports.netlify.app/catalog/brown-leather-bomber-front.webp",
+      "image": "https://victorysportshub.store/catalog/brown-leather-bomber-front.webp",
       "description": "Heavy leather worn soft, creased and lighter at the seams. Rib-knit collar, cuffs and hem, brass zip, two flap pockets. Lining intact.",
       "sku": "brown-leather-bomber",
       "category": "outerwear",
@@ -146,8 +153,9 @@
         "price": 280000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/brown-leather-bomber",
+        "url": "https://victorysportshub.store/piece/brown-leather-bomber",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -156,7 +164,7 @@
     {
       "@type": "Product",
       "name": "Striped Mohair Cardigan",
-      "image": "https://victorysports.netlify.app/catalog/striped-mohair-cardigan-front.webp",
+      "image": "https://victorysportshub.store/catalog/striped-mohair-cardigan-front.webp",
       "description": "Fuzzy mohair blend in faded mustard, olive, burgundy and charcoal stripes. Five mismatched buttons, slouchy fit, light pilling.",
       "sku": "striped-mohair-cardigan",
       "category": "shirt",
@@ -165,8 +173,9 @@
         "price": 135000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/striped-mohair-cardigan",
+        "url": "https://victorysportshub.store/piece/striped-mohair-cardigan",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -175,7 +184,7 @@
     {
       "@type": "Product",
       "name": "No Signal Faded Hoodie",
-      "image": "https://victorysports.netlify.app/catalog/no-signal-faded-hoodie-front.webp",
+      "image": "https://victorysportshub.store/catalog/no-signal-faded-hoodie-front.webp",
       "description": "Heavyweight fleece faded from black to brown. Cracked puff print, thrashed cuffs and hem, two small holes.",
       "sku": "no-signal-faded-hoodie",
       "category": "outerwear",
@@ -184,8 +193,9 @@
         "price": 110000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/no-signal-faded-hoodie",
+        "url": "https://victorysportshub.store/piece/no-signal-faded-hoodie",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -194,7 +204,7 @@
     {
       "@type": "Product",
       "name": "Camo Double-Knee Pants",
-      "image": "https://victorysports.netlify.app/catalog/camo-double-knee-pants-front.webp",
+      "image": "https://victorysportshub.store/catalog/camo-double-knee-pants-front.webp",
       "description": "Faded woodland camo duck with double knees, a hammer loop and a utility pocket. Straight wide leg, frayed hems.",
       "sku": "camo-double-knee-pants",
       "category": "pants",
@@ -203,8 +213,9 @@
         "price": 160000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/camo-double-knee-pants",
+        "url": "https://victorysportshub.store/piece/camo-double-knee-pants",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }
@@ -213,7 +224,7 @@
     {
       "@type": "Product",
       "name": "Racing Stripe Leather",
-      "image": "https://victorysports.netlify.app/catalog/racing-stripe-leather-front.webp",
+      "image": "https://victorysportshub.store/catalog/racing-stripe-leather-front.webp",
       "description": "Black leather with cream and red racing stripes. Snap collar, zip pockets, light cracking at the elbows. Cropped fit.",
       "sku": "racing-stripe-leather",
       "category": "outerwear",
@@ -222,8 +233,9 @@
         "price": 210000,
         "priceCurrency": "UGX",
         "availability": "https://schema.org/InStock",
-        "url": "https://victorysports.netlify.app/piece/racing-stripe-leather",
+        "url": "https://victorysportshub.store/piece/racing-stripe-leather",
         "seller": {
+          "@id": "https://victorysportshub.store/#organization",
           "@type": "Organization",
           "name": "Victory Sports Hub UG"
         }

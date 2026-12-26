@@ -9,11 +9,12 @@ export interface BeforeInstallPromptEvent extends Event {
 const REVIEW_DONE_KEY = "victory_google_review_done";
 const REVIEW_SNOOZE_KEY = "victory_google_review_snooze_until";
 const REVIEW_SHOWN_SESSION_KEY = "victory_google_review_shown_session";
+const PENDING_REVIEW_KEY = "victory_pending_review";
 const INSTALL_DISMISS_KEY = "victory_install_dismissed_session";
 
 const INSTALL_DELAY_MS = 20_000; // 20 seconds after visiting storefront
-const REVIEW_AFTER_CART_DELAY_MS = 4_000; // 4 seconds after adding to cart
-const REVIEW_AFTER_ORDER_DELAY_MS = 2_000; // 2 seconds after placing an order
+const REVIEW_RETURN_DELAY_MS = 1_500; // short settle time when buyer returns to storefront
+const MIN_WA_RETURN_ELAPSED_MS = 6_000; // wait until they've returned from WhatsApp or navigated back later
 const REVIEW_SNOOZE_MS = 7 * 24 * 60 * 60 * 1_000; // 7 days
 
 const PROMPT_STYLES = `
@@ -163,7 +164,7 @@ export function EngagementPrompts(props: {
 }) {
 	const [showInstallModal, setShowInstallModal] = useState(false);
 	const [showReviewModal, setShowReviewModal] = useState(false);
-	const [reviewTrigger, setReviewTrigger] = useState<"order" | "cart">("cart");
+	const [reviewTrigger, setReviewTrigger] = useState<"order" | "cart">("order");
 	const [hoveredStar, setHoveredStar] = useState(5);
 
 	const blockedInstallRoute =
@@ -171,7 +172,9 @@ export function EngagementPrompts(props: {
 		props.pathname.startsWith("/checkout") ||
 		props.pathname.startsWith("/order-complete");
 	const blockedReviewRoute =
-		props.pathname.startsWith("/admin") || props.pathname.startsWith("/checkout");
+		props.pathname.startsWith("/admin") ||
+		props.pathname.startsWith("/checkout") ||
+		props.pathname.startsWith("/order-complete");
 
 	useEffect(() => {
 		if (typeof window === "undefined" || blockedInstallRoute) return;
@@ -196,7 +199,8 @@ export function EngagementPrompts(props: {
 		return () => window.clearTimeout(timer);
 	}, [blockedInstallRoute]);
 
-	// Show Google Review modal ONLY after buying an order or adding an item to cart
+	// Never interrupt active shopping or checkout.
+	// Only prompt for a Google review when the buyer returns to the storefront AFTER finishing their WhatsApp order.
 	useEffect(() => {
 		if (typeof window === "undefined" || blockedReviewRoute) return;
 
@@ -206,50 +210,61 @@ export function EngagementPrompts(props: {
 			return;
 		}
 
-		const canPrompt = (forceAfterOrder = false): boolean => {
-			try {
-				if (window.localStorage.getItem(REVIEW_DONE_KEY) === "1") return false;
-				if (!forceAfterOrder) {
-					const snoozedUntil = Number(window.localStorage.getItem(REVIEW_SNOOZE_KEY) || "0");
-					if (snoozedUntil > Date.now()) return false;
-					if (window.sessionStorage.getItem(REVIEW_SHOWN_SESSION_KEY) === "1") return false;
-				}
-			} catch {
-				return true;
-			}
-			return true;
-		};
-
 		let pendingTimer: number | undefined;
-		const schedulePrompt = (reason: "order" | "cart", delayMs: number) => {
-			if (!canPrompt(reason === "order")) return;
-			if (pendingTimer) window.clearTimeout(pendingTimer);
-			pendingTimer = window.setTimeout(() => {
-				if (!canPrompt(reason === "order")) return;
-				try {
-					window.sessionStorage.setItem(REVIEW_SHOWN_SESSION_KEY, "1");
-				} catch {
-					// ignore
+
+		const checkReturnedAfterOrder = (returnedFromApp: boolean) => {
+			try {
+				if (window.localStorage.getItem(REVIEW_DONE_KEY) === "1") return;
+				const snoozedUntil = Number(window.localStorage.getItem(REVIEW_SNOOZE_KEY) || "0");
+				if (snoozedUntil > Date.now()) return;
+				if (window.sessionStorage.getItem(REVIEW_SHOWN_SESSION_KEY) === "1") return;
+
+				const rawPending = window.localStorage.getItem(PENDING_REVIEW_KEY);
+				if (!rawPending) return;
+				const parsed = JSON.parse(rawPending) as {
+					orderedAt?: number;
+					sentOnWhatsAppAt?: number;
+				};
+				const markerTime = parsed.sentOnWhatsAppAt ?? parsed.orderedAt ?? 0;
+				const elapsed = Date.now() - markerTime;
+
+				// Only trigger once they have returned from WhatsApp or revisited the site cleanly
+				if (!returnedFromApp && elapsed < MIN_WA_RETURN_ELAPSED_MS) {
+					return;
 				}
-				setReviewTrigger(reason);
-				setShowReviewModal(true);
-			}, delayMs);
+
+				if (pendingTimer) window.clearTimeout(pendingTimer);
+				pendingTimer = window.setTimeout(() => {
+					try {
+						if (window.localStorage.getItem(REVIEW_DONE_KEY) === "1") return;
+						window.sessionStorage.setItem(REVIEW_SHOWN_SESSION_KEY, "1");
+						window.localStorage.removeItem(PENDING_REVIEW_KEY);
+					} catch {
+						// ignore
+					}
+					setReviewTrigger("order");
+					setShowReviewModal(true);
+				}, REVIEW_RETURN_DELAY_MS);
+			} catch {
+				// ignore malformed localStorage entries
+			}
 		};
 
-		const onCartAdded = () => schedulePrompt("cart", REVIEW_AFTER_CART_DELAY_MS);
-		const onOrderPlaced = () => schedulePrompt("order", REVIEW_AFTER_ORDER_DELAY_MS);
+		// Check when landing/returning to a storefront page
+		checkReturnedAfterOrder(false);
 
-		window.addEventListener("victory:cart-added", onCartAdded);
-		window.addEventListener("victory:order-placed", onOrderPlaced);
+		const onReturnFocus = () => {
+			if (document.visibilityState === "visible") {
+				checkReturnedAfterOrder(true);
+			}
+		};
 
-		// Also prompt cleanly if a buyer lands on /order-complete after completing checkout
-		if (props.pathname.startsWith("/order-complete")) {
-			schedulePrompt("order", REVIEW_AFTER_ORDER_DELAY_MS);
-		}
+		document.addEventListener("visibilitychange", onReturnFocus);
+		window.addEventListener("focus", onReturnFocus);
 
 		return () => {
-			window.removeEventListener("victory:cart-added", onCartAdded);
-			window.removeEventListener("victory:order-placed", onOrderPlaced);
+			document.removeEventListener("visibilitychange", onReturnFocus);
+			window.removeEventListener("focus", onReturnFocus);
 			if (pendingTimer) window.clearTimeout(pendingTimer);
 		};
 	}, [blockedReviewRoute, props.pathname]);
@@ -276,6 +291,7 @@ export function EngagementPrompts(props: {
 	const snoozeReview = () => {
 		setShowReviewModal(false);
 		try {
+			window.localStorage.removeItem(PENDING_REVIEW_KEY);
 			window.localStorage.setItem(REVIEW_SNOOZE_KEY, String(Date.now() + REVIEW_SNOOZE_MS));
 		} catch {
 			// ignore
@@ -285,6 +301,7 @@ export function EngagementPrompts(props: {
 	const markReviewed = () => {
 		setShowReviewModal(false);
 		try {
+			window.localStorage.removeItem(PENDING_REVIEW_KEY);
 			window.localStorage.setItem(REVIEW_DONE_KEY, "1");
 		} catch {
 			// ignore

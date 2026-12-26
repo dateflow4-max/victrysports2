@@ -1,4 +1,6 @@
 import { createFileRoute, useRouter } from "@tanstack/react-router";
+import { loadOrigin } from "../custom/layout/link-preview.functions";
+import { absoluteUrl, LINK_PREVIEW, resolveOrigin } from "../custom/link-preview";
 import { tabTitle } from "../custom/store";
 import { previewLine } from "../shop/piece-preview";
 import { piecesNow } from "../shop/pieces-now";
@@ -14,43 +16,60 @@ import { useWarmCheckout } from "../shop/warm-checkout";
 export const Route = createFileRoute("/piece/$slug")({
 	staleTime: 30_000,
 	loader: async ({ params }) => {
-		const data = await piecesNow();
+		const [data, rawOrigin] = await Promise.all([
+			piecesNow(),
+			loadOrigin().catch(() => null),
+		]);
+		const origin = resolveOrigin(rawOrigin);
 		const piece = data.pieces.find((entry) => entry.slug === params.slug || entry.id === params.slug);
 		return {
 			data,
+			origin,
 			slug: piece?.slug ?? params.slug,
 			title: piece?.title ?? null,
-			image: piece?.front ?? null,
-			preview: piece ? previewLine(piece) : null,
+			image: piece ? absoluteUrl(piece.front, origin) : `${origin}${LINK_PREVIEW.image}`,
+			preview: piece ? previewLine(piece) : LINK_PREVIEW.description,
 		};
 	},
-	head: ({ loaderData }) => ({
-		meta: [
-			...tabTitle(loaderData?.title),
-			...(loaderData?.title ? [{ property: "og:title", content: loaderData.title }] : []),
-			...(loaderData?.preview
-				? [
-						{ name: "description", content: loaderData.preview },
-						{ property: "og:description", content: loaderData.preview },
-					]
-				: []),
-			...(loaderData?.image ? [{ property: "og:image", content: loaderData.image }] : []),
-		],
-	}),
+	head: ({ loaderData }) => {
+		const origin = resolveOrigin(loaderData?.origin);
+		const pageUrl = `${origin}/piece/${loaderData?.slug ?? ""}`;
+		const title = loaderData?.title ? `${loaderData.title} | Victory Sports Hub UG` : LINK_PREVIEW.title;
+		const description = loaderData?.preview ?? LINK_PREVIEW.description;
+		const image = loaderData?.image ?? `${origin}${LINK_PREVIEW.image}`;
+		return {
+			meta: [
+				...tabTitle(loaderData?.title),
+				{ name: "description", content: description },
+				{ property: "og:type", content: "product" },
+				{ property: "og:url", content: pageUrl },
+				{ property: "og:title", content: title },
+				{ property: "og:description", content: description },
+				{ property: "og:image", content: image },
+				{ property: "og:image:secure_url", content: image },
+				{ name: "twitter:url", content: pageUrl },
+				{ name: "twitter:title", content: title },
+				{ name: "twitter:description", content: description },
+				{ name: "twitter:image", content: image },
+			],
+			links: [{ rel: "canonical", href: pageUrl }],
+		};
+	},
 	component: PieceRoute,
 	errorComponent: PieceLoadFailed,
 });
 
 function PieceRoute() {
 	useWarmCheckout();
-	const { data, slug } = Route.useLoaderData();
+	const { data, slug, origin } = Route.useLoaderData();
 	const piece = data.pieces.find((entry) => entry.slug === slug || entry.id === slug);
+	const siteOrigin = resolveOrigin(origin);
 	const productSchema = piece
 		? {
 				"@context": "https://schema.org",
 				"@type": "Product",
 				name: piece.title,
-				image: piece.front ? [piece.front] : [],
+				image: piece.front ? [absoluteUrl(piece.front, siteOrigin)] : [],
 				description: piece.details || piece.title,
 				sku: piece.slug,
 				offers: {
@@ -58,7 +77,7 @@ function PieceRoute() {
 					price: piece.price?.units ?? 0,
 					priceCurrency: "UGX",
 					availability: piece.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
-					url: `https://victorysports.netlify.app/piece/${piece.slug}`,
+					url: `${siteOrigin}/piece/${piece.slug}`,
 					seller: {
 						"@type": "Organization",
 						name: "Victory Sports Hub UG",

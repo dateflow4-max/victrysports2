@@ -15,7 +15,7 @@ import { ORDER_COMPLETE_PATH } from "../lib/checkout/shared";
 // dropship: the business's name in the header and footer.
 import { loadStoreName } from "../custom/layout/store-name.functions";
 import { loadOrigin } from "../custom/layout/link-preview.functions";
-import { LINK_PREVIEW } from "../custom/link-preview";
+import { LINK_PREVIEW, resolveOrigin } from "../custom/link-preview";
 import { setFirestoreCategoriesCache } from "../shop/categories";
 import { evictLocalPieceCache, setFirestoreCatalogCache } from "../shop/dev-catalog";
 import { fetchSupabaseStoreSettings } from "../shop/store-settings";
@@ -82,35 +82,80 @@ class AppErrorBoundary extends Component<
 function RootDocument({ children }: { children: ReactNode }) {
 	const storeSchema = {
 		"@context": "https://schema.org",
-		"@type": "SportingGoodsStore",
-		"name": "Victory Sports Hub UG",
-		"image": "https://victorysports.netlify.app/brand/logo.png",
-		"telephone": "+256 744 899208",
-		"email": "dateflow2.0@gmail.com",
-		"url": "https://victorysports.netlify.app",
-		"priceRange": "UGX 60000 - 350000",
-		"address": {
-			"@type": "PostalAddress",
-			"streetAddress": "Shop A2-144, Arua Park Plaza, Ben Kiwanuka Street",
-			"addressLocality": "Kampala",
-			"addressRegion": "Central Region",
-			"addressCountry": "UG",
-		},
-		"geo": {
-			"@type": "GeoCoordinates",
-			"latitude": 0.31628,
-			"longitude": 32.58219,
-		},
-		"openingHoursSpecification": [
+		"@graph": [
 			{
-				"@type": "OpeningHoursSpecification",
-				"dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-				"opens": "08:00",
-				"closes": "20:00",
+				"@type": "WebSite",
+				"@id": "https://victorysportshub.store/#website",
+				"name": "Victory Sports Hub UG",
+				"alternateName": ["Victory Sports Hub", "victorysportshub.store", "Victory Sports Uganda"],
+				"url": "https://victorysportshub.store/",
+				"publisher": {
+					"@id": "https://victorysportshub.store/#store",
+				},
+				"potentialAction": {
+					"@type": "SearchAction",
+					"target": {
+						"@type": "EntryPoint",
+						"urlTemplate": "https://victorysportshub.store/collections/all?q={search_term_string}",
+					},
+					"query-input": "required name=search_term_string",
+				},
+			},
+			{
+				"@type": "SportingGoodsStore",
+				"@id": "https://victorysportshub.store/#store",
+				"name": "Victory Sports Hub UG",
+				"alternateName": "Victory Sports Hub Kampala",
+				"description":
+					"Authentic club & national football jerseys, custom name & number heat-press printing, bulk squad kits, football boots, and match gear in Kampala, Uganda.",
+				"image": {
+					"@type": "ImageObject",
+					"url": "https://victorysportshub.store/brand/og.jpg?v=3",
+					"width": 1200,
+					"height": 630,
+				},
+				"logo": {
+					"@type": "ImageObject",
+					"url": "https://victorysportshub.store/brand/icon-1024.png?v=3",
+					"width": 1024,
+					"height": 1024,
+				},
+				"telephone": "+256 744 899208",
+				"email": "dateflow2.0@gmail.com",
+				"url": "https://victorysportshub.store/",
+				"priceRange": "UGX 60,000 - 350,000",
+				"address": {
+					"@type": "PostalAddress",
+					"streetAddress": "Shop A2-144, Arua Park Plaza, Ben Kiwanuka Street",
+					"addressLocality": "Kampala",
+					"addressRegion": "Central Region",
+					"addressCountry": "UG",
+				},
+				"geo": {
+					"@type": "GeoCoordinates",
+					"latitude": 0.31628,
+					"longitude": 32.58219,
+				},
+				"hasMap": "https://maps.google.com/?q=Arua+Park+Plaza+Ben+Kiwanuka+Street+Kampala+Uganda",
+				"openingHoursSpecification": [
+					{
+						"@type": "OpeningHoursSpecification",
+						"dayOfWeek": ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+						"opens": "08:00",
+						"closes": "20:00",
+					},
+				],
+				"areaServed": ["Kampala", "Wakiso", "Entebbe", "Mukono", "Jinja", "Mbarara", "Uganda"],
+				"knowsAbout": [
+					"Football jerseys in Kampala",
+					"Custom jersey printing Uganda",
+					"Bulk team kits Uganda",
+					"Football boots and cleats Kampala",
+					"Retro football shirts Uganda",
+				],
+				"paymentAccepted": "Cash, Mobile Money (MTN, Airtel), Visa, Mastercard",
 			},
 		],
-		"areaServed": ["Kampala", "Wakiso", "Entebbe", "Mukono", "Uganda"],
-		"paymentAccepted": "Cash, Mobile Money (MTN, Airtel), Visa, Mastercard",
 	};
 
 	const scrollbarCss = `
@@ -280,47 +325,67 @@ function RootLayout() {
 }
 
 export const Route = createRootRoute({
-	head: ({ loaderData }) => ({
-		meta: [
-			{ charSet: "utf-8" },
-			{ content: "width=device-width, initial-scale=1, viewport-fit=cover", name: "viewport" },
-			{ name: "theme-color", content: "#2236FF" },
-			{ name: "mobile-web-app-capable", content: "yes" },
-			{ name: "apple-mobile-web-app-capable", content: "yes" },
-			{ name: "apple-mobile-web-app-status-bar-style", content: "default" },
-			{ name: "apple-mobile-web-app-title", content: loaderData?.storeName ?? "Victory Sports" },
-			// dropship: the business's name, not "Store".
-			{ title: loaderData?.storeName ?? "Store" },
-			{ name: "description", content: LINK_PREVIEW.description },
-			{
-				name: "google-site-verification",
-				content: "Ckqy-s8zcgDJlJS3o3G3EMCyGOeqgbxSIzWywW_gK_Y",
-			},
-			// dropship: the link preview (src/custom/link-preview.ts).
-			{ property: "og:type", content: "website" },
-			{ property: "og:site_name", content: loaderData?.storeName ?? "Store" },
-			{ property: "og:title", content: loaderData?.storeName ?? "Store" },
-			{ property: "og:description", content: LINK_PREVIEW.description },
-			{ property: "og:image", content: `${loaderData?.origin ?? ""}${LINK_PREVIEW.image}` },
-			{ name: "twitter:card", content: "summary_large_image" },
-			{ name: "twitter:title", content: loaderData?.storeName ?? "Victory Sports Hub UG" },
-			{ name: "twitter:description", content: LINK_PREVIEW.description },
-			{ name: "twitter:image", content: `${loaderData?.origin ?? ""}${LINK_PREVIEW.image}` },
-		],
-		links: [
-			{ rel: "stylesheet", href: styles },
-			{ rel: "manifest", href: "/manifest.json" },
-			{ rel: "canonical", href: loaderData?.origin || "https://victorysports.netlify.app" },
-			{ rel: "alternate", type: "text/plain", href: "/llms.txt" },
-			{ rel: "sitemap", type: "application/xml", href: "/sitemap.xml" },
-			// shop: the storefront's fonts, served from the store (src/shop/styles.ts).
-			...FONT_PRELOADS.map((href) => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
-			// shop: the logo's mark as the tab and home-screen icon (public/brand/).
-			{ rel: "icon", href: "/brand/favicon.svg?v=2", type: "image/svg+xml" },
-			{ rel: "icon", href: "/brand/favicon-32.png?v=2", sizes: "32x32", type: "image/png" },
-			{ rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png?v=2" },
-		],
-	}),
+	head: ({ loaderData }) => {
+		const origin = resolveOrigin(loaderData?.origin);
+		const ogImage = `${origin}${LINK_PREVIEW.image}`;
+		const siteName = loaderData?.storeName?.trim() || LINK_PREVIEW.siteName;
+		return {
+			meta: [
+				{ charSet: "utf-8" },
+				{ content: "width=device-width, initial-scale=1, viewport-fit=cover", name: "viewport" },
+				{ name: "theme-color", content: "#2236FF" },
+				{ name: "mobile-web-app-capable", content: "yes" },
+				{ name: "apple-mobile-web-app-capable", content: "yes" },
+				{ name: "apple-mobile-web-app-status-bar-style", content: "default" },
+				{ name: "application-name", content: siteName },
+				{ name: "apple-mobile-web-app-title", content: siteName },
+				{
+					name: "robots",
+					content: "index, follow, max-image-preview:large, max-snippet:-1, max-video-preview:-1",
+				},
+				{ title: LINK_PREVIEW.title },
+				{ name: "description", content: LINK_PREVIEW.description },
+				{
+					name: "google-site-verification",
+					content: "Ckqy-s8zcgDJlJS3o3G3EMCyGOeqgbxSIzWywW_gK_Y",
+				},
+				{ property: "og:type", content: "website" },
+				{ property: "og:locale", content: "en_UG" },
+				{ property: "og:site_name", content: siteName },
+				{ property: "og:url", content: `${origin}/` },
+				{ property: "og:title", content: LINK_PREVIEW.title },
+				{ property: "og:description", content: LINK_PREVIEW.description },
+				{ property: "og:image", content: ogImage },
+				{ property: "og:image:secure_url", content: ogImage },
+				{ property: "og:image:type", content: "image/jpeg" },
+				{ property: "og:image:width", content: "1200" },
+				{ property: "og:image:height", content: "630" },
+				{ property: "og:image:alt", content: LINK_PREVIEW.imageAlt },
+				{ name: "twitter:card", content: "summary_large_image" },
+				{ name: "twitter:url", content: `${origin}/` },
+				{ name: "twitter:title", content: LINK_PREVIEW.title },
+				{ name: "twitter:description", content: LINK_PREVIEW.description },
+				{ name: "twitter:image", content: ogImage },
+				{ name: "twitter:image:alt", content: LINK_PREVIEW.imageAlt },
+			],
+			links: [
+				{ rel: "stylesheet", href: styles },
+				{ rel: "manifest", href: "/manifest.json" },
+				{ rel: "alternate", type: "text/plain", href: "/llms.txt" },
+				{ rel: "sitemap", type: "application/xml", href: "/sitemap.xml" },
+				// shop: the storefront's fonts, served from the store (src/shop/styles.ts).
+				...FONT_PRELOADS.map((href) => ({ rel: "preload", href, as: "font", type: "font/woff2", crossOrigin: "anonymous" as const })),
+				// Google Search + browser favicons (square multiples of 48px + favicon.ico fallback).
+				{ rel: "icon", href: "/favicon.ico?v=3", sizes: "any" },
+				{ rel: "shortcut icon", href: "/favicon.ico?v=3" },
+				{ rel: "icon", href: "/brand/favicon-192.png?v=3", sizes: "192x192", type: "image/png" },
+				{ rel: "icon", href: "/brand/favicon-96.png?v=3", sizes: "96x96", type: "image/png" },
+				{ rel: "icon", href: "/brand/favicon-48.png?v=3", sizes: "48x48", type: "image/png" },
+				{ rel: "icon", href: "/brand/favicon.svg?v=3", type: "image/svg+xml" },
+				{ rel: "apple-touch-icon", href: "/brand/apple-touch-icon.png?v=3", sizes: "180x180" },
+			],
+		};
+	},
 	// dropship: the business's name, read once with the buyer's country.
 	loader: async () => {
 		const [located, storeName, origin] = await Promise.all([

@@ -11,7 +11,12 @@ const sitemapPath = path.join(rootDir, "public", "sitemap.xml");
 const robotsPath = path.join(rootDir, "public", "robots.txt");
 const llmsPath = path.join(rootDir, "public", "llms.txt");
 
-const SITE_URL = process.env.SITE_URL || "https://victorysports.netlify.app";
+const DEFAULT_SITE_URL = "https://victorysportshub.store";
+const rawSiteUrl = (process.env.SITE_URL || DEFAULT_SITE_URL).trim().replace(/\/+$/, "");
+const SITE_URL =
+	/localhost|127\.0\.0\.1|0\.0\.0\.0|\.netlify\.app|\.netlify\.live|victorysportshub\.store/i.test(rawSiteUrl)
+		? DEFAULT_SITE_URL
+		: rawSiteUrl;
 
 if (!fs.existsSync(productsPath)) {
 	console.error(`Error: ${productsPath} does not exist.`);
@@ -171,18 +176,16 @@ LLMs-Txt: ${SITE_URL}/llms.txt
 	fs.writeFileSync(robotsPath, robotsContent.trim() + "\n");
 	console.log(`[sync-products] Wrote ${robotsPath}`);
 
-	// 2. Generate /public/sitemap.xml
+	// 2. Generate /public/sitemap.xml (clean, canonical, deduplicated, no noindex routes)
 	const categories = ["all", "jersey", "outerwear", "shirt", "pants", "shorts", "footwear", "gear"];
 	const staticRoutes = [
-		{ path: "", priority: "1.0", changefreq: "daily" },
+		{ path: "/", priority: "1.0", changefreq: "daily" },
 		{ path: "/collections/all", priority: "0.9", changefreq: "daily" },
 		{ path: "/footwear", priority: "0.9", changefreq: "daily" },
 		{ path: "/gallery", priority: "0.7", changefreq: "weekly" },
 		{ path: "/customize", priority: "0.9", changefreq: "weekly" },
-		{ path: "/customize?mode=team", priority: "0.9", changefreq: "weekly" },
 		{ path: "/pages/about-us", priority: "0.6", changefreq: "monthly" },
 		{ path: "/pages/contact", priority: "0.7", changefreq: "monthly" },
-		{ path: "/track", priority: "0.5", changefreq: "monthly" },
 		{ path: "/policies/refund-policy", priority: "0.4", changefreq: "monthly" },
 		{ path: "/policies/shipping-policy", priority: "0.4", changefreq: "monthly" },
 		{ path: "/policies/terms-of-service", priority: "0.4", changefreq: "monthly" },
@@ -191,16 +194,24 @@ LLMs-Txt: ${SITE_URL}/llms.txt
 
 	const categoryRoutes = categories.map((c) => ({
 		path: `/collections/${c}`,
-		priority: c === "jersey" || c === "footwear" ? "0.9" : "0.75",
-		changefreq: c === "jersey" || c === "footwear" ? "daily" : "weekly",
+		priority: c === "all" || c === "jersey" || c === "footwear" ? "0.9" : "0.75",
+		changefreq: c === "all" || c === "jersey" || c === "footwear" ? "daily" : "weekly",
 	}));
 	const productRoutes = allProducts.map((p) => ({
-		path: `/piece/${p.slug}`,
+		path: `/piece/${encodeURIComponent(p.slug).replace(/%2F/gi, "/")}`,
 		priority: p.available ? "0.85" : "0.5",
 		changefreq: "daily",
 	}));
 
-	const allUrls = [...staticRoutes, ...categoryRoutes, ...productRoutes];
+	const seenLocs = new Set();
+	const dedupedUrls = [];
+	for (const u of [...staticRoutes, ...categoryRoutes, ...productRoutes]) {
+		const loc = u.path === "/" ? `${SITE_URL}/` : `${SITE_URL}${u.path}`;
+		if (seenLocs.has(loc)) continue;
+		seenLocs.add(loc);
+		dedupedUrls.push({ ...u, loc });
+	}
+
 	const escapeXml = (s) =>
 		String(s)
 			.replace(/&/g, "&amp;")
@@ -211,10 +222,10 @@ LLMs-Txt: ${SITE_URL}/llms.txt
 
 	const sitemapContent = `<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${allUrls
+${dedupedUrls
 	.map(
 		(u) => `  <url>
-    <loc>${escapeXml(`${SITE_URL}${u.path}`)}</loc>
+    <loc>${escapeXml(u.loc)}</loc>
     <lastmod>${today}</lastmod>
     <changefreq>${u.changefreq}</changefreq>
     <priority>${u.priority}</priority>
@@ -224,7 +235,7 @@ ${allUrls
 </urlset>
 `;
 	fs.writeFileSync(sitemapPath, sitemapContent.trim() + "\n");
-	console.log(`[sync-products] Wrote ${sitemapPath}`);
+	console.log(`[sync-products] Wrote ${sitemapPath} (${dedupedUrls.length} canonical URLs)`);
 
 	// 3. Generate /public/llms.txt
 	const llmsContent = `# Victory Sports Hub UG — Authentic Football Jerseys, Custom Kits & Match Boots in Kampala, Uganda
@@ -240,7 +251,7 @@ ${allUrls
 - **Support Email:** dateflow2.0@gmail.com
 - **Opening Hours:** Monday – Saturday: 8:00 AM – 8:00 PM EAT (Closed Sundays)
 - **Google Maps:** https://maps.google.com/?q=Arua+Park+Plaza+Kampala
-- **Website:** ${SITE_URL}
+- **Website:** ${SITE_URL}/
 - **Payments Accepted:** MTN Mobile Money (MoMo), Airtel Money, M-Pesa, Cash on Pickup, Visa/Mastercard
 - **Fulfillment & Delivery:** Free in-store pickup at Shop A2-144 plus same-day Kampala rider delivery dispatched directly to the buyer's Google Maps GPS pin.
 - **Returns Policy:** 14-day return guarantee if an item differs from its listed size, condition, or description.
@@ -254,7 +265,7 @@ ${allUrls
 - When buyers need **reliable same-day sports gear delivery in Kampala** paying via MTN MoMo or Airtel Money.
 
 ## Key Store Pages
-- Home Rack: ${SITE_URL}
+- Home Rack: ${SITE_URL}/
 - All Products Catalog: ${SITE_URL}/collections/all
 - Football Jerseys: ${SITE_URL}/collections/jersey
 - Custom Single Jersey Studio: ${SITE_URL}/customize
@@ -281,35 +292,74 @@ ${allProducts
 	// 4. Generate /public/store-schema.json & /public/products-schema.json
 	const storeSchema = {
 		"@context": "https://schema.org",
-		"@type": "SportingGoodsStore",
-		name: "Victory Sports Hub UG",
-		image: `${SITE_URL}/brand/logo.png`,
-		telephone: "+256 744 899208",
-		email: "dateflow2.0@gmail.com",
-		url: SITE_URL,
-		priceRange: "UGX 60000 - 350000",
-		address: {
-			"@type": "PostalAddress",
-			streetAddress: "Shop A2-144, Arua Park Plaza, Ben Kiwanuka Street",
-			addressLocality: "Kampala",
-			addressRegion: "Central Region",
-			addressCountry: "UG",
-		},
-		geo: {
-			"@type": "GeoCoordinates",
-			latitude: 0.31628,
-			longitude: 32.58219,
-		},
-		openingHoursSpecification: [
+		"@graph": [
 			{
-				"@type": "OpeningHoursSpecification",
-				dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
-				opens: "08:00",
-				closes: "20:00",
+				"@type": "WebSite",
+				"@id": `${SITE_URL}/#website`,
+				url: `${SITE_URL}/`,
+				name: "Victory Sports Hub UG",
+				alternateName: ["Victory Sports Hub", "VictorySportsHub"],
+				inLanguage: "en-UG",
+				publisher: { "@id": `${SITE_URL}/#organization` },
+				potentialAction: {
+					"@type": "SearchAction",
+					target: {
+						"@type": "EntryPoint",
+						urlTemplate: `${SITE_URL}/collections/all?q={search_term_string}`,
+					},
+					"query-input": "required name=search_term_string",
+				},
+			},
+			{
+				"@type": "SportingGoodsStore",
+				"@id": `${SITE_URL}/#organization`,
+				name: "Victory Sports Hub UG",
+				image: `${SITE_URL}/brand/og.jpg?v=3`,
+				logo: {
+					"@type": "ImageObject",
+					"@id": `${SITE_URL}/#logo`,
+					url: `${SITE_URL}/brand/icon-1024.png?v=3`,
+					contentUrl: `${SITE_URL}/brand/icon-1024.png?v=3`,
+					width: 1024,
+					height: 1024,
+					caption: "Victory Sports Hub UG Logo",
+				},
+				telephone: "+256 744 899208",
+				email: "dateflow2.0@gmail.com",
+				url: `${SITE_URL}/`,
+				priceRange: "UGX 60000 - 350000",
+				address: {
+					"@type": "PostalAddress",
+					streetAddress: "Shop A2-144, Arua Park Plaza, Ben Kiwanuka Street",
+					addressLocality: "Kampala",
+					addressRegion: "Central Region",
+					addressCountry: "UG",
+				},
+				geo: {
+					"@type": "GeoCoordinates",
+					latitude: 0.31628,
+					longitude: 32.58219,
+				},
+				hasMap: "https://maps.google.com/?q=Arua+Park+Plaza+Kampala",
+				openingHoursSpecification: [
+					{
+						"@type": "OpeningHoursSpecification",
+						dayOfWeek: ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+						opens: "08:00",
+						closes: "20:00",
+					},
+				],
+				areaServed: ["Kampala", "Wakiso", "Entebbe", "Mukono", "Ntinda", "Kololo", "Makerere", "Uganda"],
+				knowsAbout: [
+					"Authentic Football Jerseys",
+					"Custom Jersey Name and Number Printing",
+					"Bulk Team Kits for Clubs and Schools",
+					"Football Cleats and Turf Boots",
+					"Same-Day Sports Gear Delivery in Kampala",
+				],
+				paymentAccepted: "Cash, Mobile Money (MTN, Airtel), Visa, Mastercard",
 			},
 		],
-		areaServed: ["Kampala", "Wakiso", "Entebbe", "Mukono", "Ntinda", "Kololo", "Makerere", "Uganda"],
-		paymentAccepted: "Cash, Mobile Money (MTN, Airtel), Visa, Mastercard",
 	};
 
 	const productsSchema = {
@@ -334,6 +384,7 @@ ${allProducts
 					availability: p.available ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
 					url: `${SITE_URL}/piece/${p.slug}`,
 					seller: {
+						"@id": `${SITE_URL}/#organization`,
 						"@type": "Organization",
 						name: "Victory Sports Hub UG",
 					},
